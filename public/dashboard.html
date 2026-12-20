@@ -8,8 +8,8 @@
         content="width=device-width, initial-scale=1.0"
     >
 
-    <title>CivicFix Dashboard</title>
-    <meta name="description" content="CivicFix Dashboard — Track civic issues, report community hazards with live GPS watermarking, and view resolution progress.">
+    <title>AquaLog - Campus Water Body & Drainage Health Log Portal</title>
+    <meta name="description" content="AquaLog — Campus Water Body & Drainage Health Log Portal for geotagged monitoring, early blockage alerts, and maintenance tracking (SDG 6 & SDG 13).">
 
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0284c7">
@@ -34,8 +34,8 @@
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="21" x2="21" y2="21"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/><line x1="2" y1="21" x2="22" y2="21"/></svg>
                 </div>
                 <div class="sidebar-brand-text">
-                    <h1>Civic<span>Fix</span></h1>
-                    <p>Smart Civic Issue Tracker</p>
+                    <h1>Aqua<span>Log</span></h1>
+                    <p>Campus Water &amp; Drainage Portal</p>
                 </div>
             </div>
 
@@ -172,7 +172,7 @@
                     Welcome back, <span id="welcomeName" style="color: var(--primary);">Citizen</span>
                 </h2>
                 <p style="color: var(--muted); font-size: 15px;">
-                    Track local hazards, submit geotagged reports, and help create cleaner, safer communities.
+                    Log campus water body &amp; drainage health issues with ≥95% GPS accuracy for faster maintenance response (SDG 6 &amp; SDG 13).
                 </p>
             </section>
 
@@ -181,7 +181,7 @@
                 <div class="kpi-card total">
                     <div class="kpi-icon-box" data-icon="total"></div>
                     <div class="kpi-data">
-                        <span class="kpi-label">Total Issues</span>
+                        <span class="kpi-label">Total Health Logs</span>
                         <span class="kpi-value" id="statTotal">--</span>
                     </div>
                 </div>
@@ -189,7 +189,7 @@
                 <div class="kpi-card open">
                     <div class="kpi-icon-box" data-icon="warning"></div>
                     <div class="kpi-data">
-                        <span class="kpi-label">Open Issues</span>
+                        <span class="kpi-label">Open Alerts</span>
                         <span class="kpi-value" id="statOpen">--</span>
                     </div>
                 </div>
@@ -214,11 +214,11 @@
             <!-- 4-STEP WIZARD STEPPER REPORT FORM -->
             <section class="wizard-card" id="wizardCard">
                 <div style="margin-bottom: 24px;">
-                    <h2 style="font-size: 22px; font-weight: 800; color: var(--text);">Report a Civic Issue</h2>
-                    <p style="color: var(--muted); font-size: 14px;">Follow the 4 simple steps below to report a civic issue with photo and GPS evidence.</p>
+                    <h2 style="font-size: 22px; font-weight: 800; color: var(--text);">Log Water Body / Drainage Issue</h2>
+                    <p style="color: var(--muted); font-size: 14px;">Add photo &amp; issue details, confirm your GPS location on the satellite map, and submit in 2 quick steps.</p>
                 </div>
 
-                <!-- STEPPER PROGRESS HEADER -->
+                <!-- STEPPER PROGRESS HEADER (2 STEPS) -->
                 <div class="wizard-stepper-header">
                     <div class="stepper-progress-bar">
                         <div class="stepper-progress-fill" id="stepperProgressFill"></div>
@@ -226,41 +226,95 @@
 
                     <div class="step-node active" id="stepNode1" data-step="1">
                         <div class="step-circle" id="stepCircle1">1</div>
-                        <span class="step-label">1. Details</span>
+                        <span class="step-label">1. Photo &amp; Details</span>
                     </div>
 
                     <div class="step-node" id="stepNode2" data-step="2">
                         <div class="step-circle" id="stepCircle2">2</div>
-                        <span class="step-label">2. Location</span>
-                    </div>
-
-                    <div class="step-node" id="stepNode3" data-step="3">
-                        <div class="step-circle" id="stepCircle3">3</div>
-                        <span class="step-label">3. Photo Evidence</span>
-                    </div>
-
-                    <div class="step-node" id="stepNode4" data-step="4">
-                        <div class="step-circle" id="stepCircle4">4</div>
-                        <span class="step-label">4. Review & Submit</span>
+                        <span class="step-label">2. Location &amp; Submit</span>
                     </div>
                 </div>
 
                 <!-- MAIN FORM -->
                 <form id="issueForm">
 
-                    <!-- STEP 1: DETAILS -->
+                    <!-- STEP 1: PHOTO & DETAILS -->
                     <div class="wizard-step-pane active" id="stepPane1">
+                        <div class="form-group">
+                            <label style="font-weight: 700; margin-bottom: 8px; display: block;">Photo Proof</label>
+
+                            <div class="photo-dropzone-box" id="dropzoneBox">
+                                <div class="dropzone-icon" data-icon="upload"></div>
+                                <div class="dropzone-title">Drag &amp; drop photo here or browse files</div>
+                                <div class="dropzone-subtitle">Supported formats: JPEG, PNG, WebP (Max 20 MB)</div>
+                            </div>
+
+                            <div style="display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap;">
+                                <button
+                                    type="button"
+                                    id="openCameraBtn"
+                                    class="location-button secondary"
+                                    style="width: auto; padding: 0 18px; margin: 0; display: inline-flex; align-items: center; gap: 6px;"
+                                >
+                                    <span data-icon="camera"></span>
+                                    <span>Take Live Photo</span>
+                                </button>
+
+                                <label
+                                    for="issuePhoto"
+                                    class="location-button"
+                                    style="width: auto; padding: 0 18px; margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;"
+                                >
+                                    <span data-icon="folder"></span>
+                                    <span>Browse Device Files</span>
+                                </label>
+                            </div>
+
+                            <input
+                                type="file"
+                                id="issuePhoto"
+                                name="image"
+                                accept="image/*"
+                                style="display: none;"
+                            >
+
+                            <p class="details-help" style="margin-top: 8px;">
+                                Photos are automatically stamped with real-time GPS coordinates and verification timestamp.
+                            </p>
+
+                            <div id="photoPreview" class="photo-preview"></div>
+                            <div id="aiAnalysisBox" class="ai-analysis-box" style="display: none;"></div>
+                        </div>
                         <div class="form-group">
                             <label for="category">Issue Category <span style="color: var(--danger);">*</span></label>
                             <select id="category" name="category" required>
-                                <option value="">Select issue category</option>
-                                <option value="ROAD_DAMAGE">Road Damage</option>
-                                <option value="POTHOLE">Pothole</option>
-                                <option value="STREETLIGHT">Broken Street Light</option>
-                                <option value="GARBAGE">Garbage Pile / Sanitation</option>
-                                <option value="DRAINAGE">Drainage Overflow</option>
-                                <option value="WATER_LEAK">Water Leakage</option>
-                                <option value="OTHER">Other Hazard</option>
+                                <option value="">Select water / drainage category</option>
+                                <option value="BLOCKED_DRAIN">Blocked Drain / Silt &amp; Debris</option>
+                                <option value="WATERLOGGING">Waterlogging / Overflow</option>
+                                <option value="WATER_LEAK">Pipe / Valve Water Leakage</option>
+                                <option value="GARBAGE_IN_DRAIN">Garbage / Waste in Drain or Water Body</option>
+                                <option value="STAGNANT_WATER">Stagnant Water / Mosquito Risk</option>
+                                <option value="DAMAGED_GRATE">Damaged Drain Grate / Culvert</option>
+                                <option value="OTHER">Other Water / Drainage Issue</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="campusZone">Campus Zone <span style="color: var(--danger);">*</span></label>
+                            <select id="campusZone" name="campus_zone" required>
+                                <option value="Main Gate & Road">Main Gate &amp; Road</option>
+                                <option value="Academic Block">Academic Block</option>
+                                <option value="Lab Block">Lab Block</option>
+                                <option value="BSN Block">BSN Block</option>
+                                <option value="EAB (Extended Academic Block)">EAB (Extended Academic Block)</option>
+                                <option value="Silver Jubilee Block">Silver Jubilee Block</option>
+                                <option value="Architecture Block">Architecture Block</option>
+                                <option value="Hostel Zone">Hostel Zone</option>
+                                <option value="Canteen & Mess">Canteen &amp; Mess</option>
+                                <option value="Basketball Court">Basketball Court</option>
+                                <option value="Sports Ground">Sports Ground</option>
+                                <option value="Car Parking">Car Parking</option>
+                                <option value="Bike Parking">Bike Parking</option>
                             </select>
                         </div>
 
@@ -271,7 +325,7 @@
                                 id="title"
                                 name="title"
                                 maxlength="150"
-                                placeholder="e.g. Deep pothole near intersection / Broken streetlight on 4th Ave"
+                                placeholder="e.g. Silt blockage at Main Gate culvert / Waterlogging near Hostel B"
                                 required
                             >
                         </div>
@@ -282,7 +336,7 @@
                                 id="description"
                                 name="description"
                                 rows="4"
-                                placeholder="Describe the hazard size, landmarks, or how long it has been unresolved..."
+                                placeholder="Describe blockage severity, water flow status, odor/contamination, or nearby landmarks..."
                             ></textarea>
                         </div>
 
@@ -301,22 +355,27 @@
                                     <span class="severity-dot high"></span>
                                     <span>High</span>
                                 </button>
+                                <button type="button" class="severity-pill-btn high" data-val="CRITICAL">
+                                    <span class="severity-dot high"></span>
+                                    <span>Critical</span>
+                                </button>
                             </div>
                             <!-- Underlying Select for backward-compatible JS binding -->
                             <select id="severity" name="severity" style="display: none;" required>
                                 <option value="LOW">Low</option>
                                 <option value="MEDIUM" selected>Medium</option>
                                 <option value="HIGH">High</option>
+                                <option value="CRITICAL">Critical</option>
                             </select>
                         </div>
 
                         <div class="wizard-actions-bar">
                             <div></div>
-                            <button type="button" class="wizard-btn-next" id="btnNext1">Next: Location ➔</button>
+                            <button type="button" class="wizard-btn-next" id="btnNext1">Next: Confirm Location ➔</button>
                         </div>
                     </div>
 
-                    <!-- STEP 2: LOCATION -->
+                    <!-- STEP 2: LOCATION & SUBMIT -->
                     <div class="wizard-step-pane" id="stepPane2">
                         <div class="location-section">
                             <label for="address" style="font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
@@ -380,106 +439,13 @@
                             <input type="hidden" id="longitude" name="longitude">
                         </div>
 
-                        <div class="wizard-actions-bar">
-                            <button type="button" class="wizard-btn-prev" id="btnPrev2">⬅ Back</button>
-                            <button type="button" class="wizard-btn-next" id="btnNext2">Next: Photo Evidence ➔</button>
-                        </div>
-                    </div>
-
-                    <!-- STEP 3: PHOTO EVIDENCE -->
-                    <div class="wizard-step-pane" id="stepPane3">
-                        <div class="form-group">
-                            <label style="font-weight: 700; margin-bottom: 8px; display: block;">Photo Proof</label>
-
-                            <div class="photo-dropzone-box" id="dropzoneBox">
-                                <div class="dropzone-icon" data-icon="upload"></div>
-                                <div class="dropzone-title">Drag & drop photo here or browse files</div>
-                                <div class="dropzone-subtitle">Supported formats: JPEG, PNG, WebP (Max 10 MB)</div>
-                            </div>
-
-                            <div style="display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap;">
-                                <button
-                                    type="button"
-                                    id="openCameraBtn"
-                                    class="location-button secondary"
-                                    style="width: auto; padding: 0 18px; margin: 0; display: inline-flex; align-items: center; gap: 6px;"
-                                >
-                                    <span data-icon="camera"></span>
-                                    <span>Take Live Photo</span>
-                                </button>
-
-                                <label
-                                    for="issuePhoto"
-                                    class="location-button"
-                                    style="width: auto; padding: 0 18px; margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;"
-                                >
-                                    <span data-icon="folder"></span>
-                                    <span>Browse Device Files</span>
-                                </label>
-                            </div>
-
-                            <input
-                                type="file"
-                                id="issuePhoto"
-                                name="image"
-                                accept="image/*"
-                                style="display: none;"
-                            >
-
-                            <p class="details-help" style="margin-top: 8px;">
-                                Photos are automatically stamped with real-time GPS coordinates and verification timestamp.
-                            </p>
-
-                            <div id="photoPreview" class="photo-preview"></div>
-                        </div>
-
-                        <div class="wizard-actions-bar">
-                            <button type="button" class="wizard-btn-prev" id="btnPrev3">⬅ Back</button>
-                            <button type="button" class="wizard-btn-next" id="btnNext3">Next: Review ➔</button>
-                        </div>
-                    </div>
-
-                    <!-- STEP 4: REVIEW & SUBMIT -->
-                    <div class="wizard-step-pane" id="stepPane4">
-                        <div style="margin-bottom: 20px;">
-                            <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 6px;">Review Issue Details</h3>
-                            <p style="color: var(--muted); font-size: 14px;">Confirm the accuracy of your civic issue report before submission.</p>
-                        </div>
-
-                        <div class="review-summary-card">
-                            <div class="review-item">
-                                <span class="review-label">Category:</span>
-                                <span class="review-val" id="reviewCategory">-</span>
-                            </div>
-                            <div class="review-item">
-                                <span class="review-label">Title:</span>
-                                <span class="review-val" id="reviewTitle">-</span>
-                            </div>
-                            <div class="review-item">
-                                <span class="review-label">Severity:</span>
-                                <span class="review-val" id="reviewSeverity">MEDIUM</span>
-                            </div>
-                            <div class="review-item">
-                                <span class="review-label">Location Address:</span>
-                                <span class="review-val" id="reviewAddress">-</span>
-                            </div>
-                            <div class="review-item">
-                                <span class="review-label">Coordinates:</span>
-                                <span class="review-val" id="reviewCoords">Not detected yet</span>
-                            </div>
-                            <div class="review-item">
-                                <span class="review-label">Photo Evidence:</span>
-                                <span class="review-val" id="reviewPhotoStatus">None selected</span>
-                            </div>
-                        </div>
-
                         <div id="issueMessage" class="page-message" style="margin-top: 16px;"></div>
 
                         <div class="wizard-actions-bar">
-                            <button type="button" class="wizard-btn-prev" id="btnPrev4">⬅ Back</button>
+                            <button type="button" class="wizard-btn-prev" id="btnPrev2">⬅ Back</button>
                             <button type="submit" class="wizard-btn-submit" id="submitReportBtn" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px;">
                                 <span data-icon="send"></span>
-                                <span>Submit Report</span>
+                                <span>Submit Health Log</span>
                             </button>
                         </div>
                     </div>
@@ -637,8 +603,11 @@
 
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js" defer></script>
 <script src="language.js"></script>
-<script src="dashboard.js?v=13.0"></script>
+<script src="dashboard.js?v=14.0"></script>
 
 </body>
 

@@ -9,6 +9,7 @@ if (!isPublicPage && (!token || !user)) {
 const issuesList = document.getElementById('issuesList') || document.getElementById('publicIssuesList');
 const categoryFilter = document.getElementById('categoryFilter');
 const statusFilter = document.getElementById('statusFilter');
+const severityFilter = document.getElementById('severityFilter');
 const refreshButton = document.getElementById('refreshButton') || document.getElementById('refreshIssuesButton');
 
 const profileButton = document.getElementById('profileButton');
@@ -253,8 +254,12 @@ async function loadIssues() {
             params.append('category', categoryFilter.value);
         }
 
-        if (statusFilter.value) {
+        if (statusFilter && statusFilter.value) {
             params.append('status', statusFilter.value);
+        }
+
+        if (severityFilter && severityFilter.value) {
+            params.append('severity', severityFilter.value);
         }
 
         const query = params.toString();
@@ -269,7 +274,26 @@ async function loadIssues() {
             throw new Error(data.error || 'Failed to load issues');
         }
 
-        currentIssuesData = Array.isArray(data) ? data : [];
+        let list = Array.isArray(data) ? data : [];
+        const sevVal = severityFilter ? severityFilter.value : '';
+        const sevRank = { CRITICAL: 1, HIGH: 2, MEDIUM: 3, LOW: 4 };
+
+        if (sevVal === 'RECENT') {
+            list = [...list].sort((a, b) => new Date(b.created_at) - new Date(a.created_at) || (b.id - a.id));
+        } else if (sevVal) {
+            list = list
+                .filter(i => String(i.severity || 'MEDIUM').toUpperCase() === sevVal.toUpperCase())
+                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at) || (b.id - a.id));
+        } else {
+            list = [...list].sort((a, b) => {
+                const ra = sevRank[String(a.severity || 'MEDIUM').toUpperCase()] || 5;
+                const rb = sevRank[String(b.severity || 'MEDIUM').toUpperCase()] || 5;
+                if (ra !== rb) return ra - rb;
+                return new Date(b.created_at) - new Date(a.created_at) || (b.id - a.id);
+            });
+        }
+
+        currentIssuesData = list;
 
         if (issueCountBadge) {
             const count = currentIssuesData.length;
@@ -553,6 +577,10 @@ if (statusFilter) {
     statusFilter.addEventListener('change', loadIssues);
 }
 
+if (severityFilter) {
+    severityFilter.addEventListener('change', loadIssues);
+}
+
 
 // Refresh
 
@@ -589,10 +617,17 @@ function initMap() {
         zoomControl: true
     }).setView([20.5937, 78.9629], 5);
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics'
+    });
+    const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
-    }).addTo(leafletMap);
+    });
+
+    satelliteLayer.addTo(leafletMap);
+    L.control.layers({ 'Satellite': satelliteLayer, 'Street Map': streetLayer }).addTo(leafletMap);
 
     markersLayer = L.layerGroup().addTo(leafletMap);
 }

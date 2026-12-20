@@ -1,6 +1,7 @@
 {
-  "name": "civicfix",
+  "name": "aqualog-campus-water-portal",
   "version": "1.0.0",
+  "description": "Campus Water Body and Drainage Health Log Portal (SDG 6 & SDG 13)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

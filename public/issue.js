@@ -214,9 +214,11 @@ async function loadIssue() {
             `;
         }
 
-        const isOwner =
-            Number(issue.user_id) ===
-            Number(user.id);
+        const isOwner = Boolean(
+            user &&
+            user.id &&
+            Number(issue.user_id) === Number(user.id)
+        );
 
         issueDetails.innerHTML = `
             ${photoHTML}
@@ -287,6 +289,23 @@ async function loadIssue() {
                     )}
                 </p>
 
+                ${issue.assigned_to ? `
+                <p>
+                    <strong>👷 Assigned Person</strong><br>
+                    ${escapeHTML(issue.assigned_to)}
+                    ${issue.assigned_phone ? `<br><a class="whatsapp-chip" style="margin-top: 6px;" href="https://wa.me/${escapeHTML(issue.assigned_phone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hi ${issue.assigned_to}, regarding AquaLog Issue #${issue.id}: ${issue.title}`)}" target="_blank" rel="noopener">💬 WhatsApp: ${escapeHTML(issue.assigned_phone)}</a>` : ''}
+                </p>
+                ` : ''}
+
+                ${(issue.status === 'IN_PROGRESS' || issue.status === 'RESOLVED') ? `
+                <p style="grid-column: 1 / -1;">
+                    <strong>📊 Work Completed: ${issue.status === 'RESOLVED' ? 100 : (Number(issue.work_progress) || 0)}%</strong>
+                    <span class="work-progress-track" style="display: block; margin-top: 6px;">
+                        <span class="work-progress-fill" style="display: block; width: ${issue.status === 'RESOLVED' ? 100 : (Number(issue.work_progress) || 0)}%;"></span>
+                    </span>
+                </p>
+                ` : ''}
+
             </div>
 
             <div
@@ -335,7 +354,7 @@ async function loadIssue() {
                     user && user.role === 'ADMIN'
                         ? `
                             ${
-                                issue.status !== 'IN_PROGRESS'
+                                issue.status !== 'IN_PROGRESS' && issue.status !== 'RESOLVED'
                                     ? `
                                         <button
                                             id="adminProgressBtn"
@@ -397,7 +416,7 @@ async function loadIssue() {
 
         document
             .getElementById('upvoteButton')
-            .addEventListener(
+            ?.addEventListener(
                 'click',
                 upvoteIssue
             );
@@ -408,7 +427,7 @@ async function loadIssue() {
                 .getElementById(
                     'editIssueButton'
                 )
-                .addEventListener(
+                ?.addEventListener(
                     'click',
                     editIssue
                 );
@@ -417,7 +436,7 @@ async function loadIssue() {
                 .getElementById(
                     'resolveIssueButton'
                 )
-                .addEventListener(
+                ?.addEventListener(
                     'click',
                     markResolved
                 );
@@ -426,7 +445,7 @@ async function loadIssue() {
                 .getElementById(
                     'deleteIssueButton'
                 )
-                .addEventListener(
+                ?.addEventListener(
                     'click',
                     deleteIssue
                 );
@@ -458,7 +477,7 @@ async function loadIssue() {
 
         issueDetails.innerHTML = `
             <p>
-                Unable to load issue details.
+                Unable to load issue details (${escapeHTML(error && error.message ? error.message : 'Unknown error')}).
             </p>
         `;
     }

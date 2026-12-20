@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Admin Dashboard - CivicFix</title>
-    <meta name="description" content="CivicFix Admin Dashboard — Municipal triage, KPI metrics, issue assignment, and resolution analytics.">
+    <title>Admin Dashboard - AquaLog Campus Portal</title>
+    <meta name="description" content="AquaLog Admin Dashboard — Campus water body &amp; drainage triage, KPI metrics, maintenance assignment, and resolution analytics.">
 
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0284c7">
@@ -30,8 +30,8 @@
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
                 </div>
                 <div class="sidebar-brand-text">
-                    <h1>Civic<span style="color: #3b82f6;">Fix</span></h1>
-                    <p>Municipal Control Center</p>
+                    <h1>Aqua<span style="color: #3b82f6;">Log</span></h1>
+                    <p>Campus Water &amp; Drainage Control</p>
                 </div>
             </div>
 
@@ -152,11 +152,17 @@
 
             <section class="dashboard-welcome" style="margin-bottom: 24px;">
                 <h2 style="font-size: 26px; font-weight: 800; color: var(--text);">
-                    Smart City Control Room
+                    Campus Water &amp; Drainage Control Room
                 </h2>
                 <p style="color: var(--muted); font-size: 15px;">
-                    Monitor municipal complaints, track departmental resolution speeds, and update triage status.
+                    Monitor campus water bodies &amp; drainage health logs, track response times, and assign maintenance teams (SDG 6 &amp; SDG 13).
                 </p>
+                <div id="campusHealthKpiStrip" style="display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: var(--muted);">
+                    <span>📍 Geotag Accuracy: <strong id="kpiGeotagPct" style="color: var(--text);">100%</strong></span>
+                    <span>⏱️ Avg Response Time: <strong id="kpiAvgResponse" style="color: var(--text);">--</strong></span>
+                    <span>✅ Avg Resolution Time: <strong id="kpiAvgResolution" style="color: var(--text);">--</strong></span>
+                    <span>🗺️ Digitized Water/Drain Points: <strong id="kpiWaterPoints" style="color: var(--text);">--</strong></span>
+                </div>
             </section>
 
             <!-- 4 KPI STATS ROW -->
@@ -206,7 +212,7 @@
 
                 <div class="category-bar-row">
                     <div class="category-bar-header">
-                        <span>Road Damage & Potholes</span>
+                        <span>Blocked Drains &amp; Damaged Grates</span>
                         <span id="catRoadPct">0% (0)</span>
                     </div>
                     <div class="category-bar-track">
@@ -216,7 +222,7 @@
 
                 <div class="category-bar-row">
                     <div class="category-bar-header">
-                        <span>Street Light & Electrical</span>
+                        <span>Waterlogging &amp; Overflow</span>
                         <span id="catLightPct">0% (0)</span>
                     </div>
                     <div class="category-bar-track">
@@ -226,7 +232,7 @@
 
                 <div class="category-bar-row">
                     <div class="category-bar-header">
-                        <span>Garbage & Solid Waste</span>
+                        <span>Waste, Stagnant Water &amp; Pollution</span>
                         <span id="catGarbagePct">0% (0)</span>
                     </div>
                     <div class="category-bar-track">
@@ -236,7 +242,7 @@
 
                 <div class="category-bar-row" style="margin-bottom: 0;">
                     <div class="category-bar-header">
-                        <span>Water Leak & Drainage Overflow</span>
+                        <span>Pipe &amp; Valve Water Leakage</span>
                         <span id="catWaterPct">0% (0)</span>
                     </div>
                     <div class="category-bar-track">
@@ -249,8 +255,8 @@
             <section class="category-bars-card" style="padding: 24px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
                     <div>
-                        <h3 style="font-size: 19px; font-weight: 800; color: var(--text);">Issue Management</h3>
-                        <p style="color: var(--muted); font-size: 13.5px;">Triage, assign, or update status of citizen reports.</p>
+                        <h3 style="font-size: 19px; font-weight: 800; color: var(--text);">Health Log Management</h3>
+                        <p style="color: var(--muted); font-size: 13.5px;">Triage, assign maintenance teams, or update status of campus water &amp; drainage logs.</p>
                     </div>
 
                     <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
@@ -262,10 +268,12 @@
                         </select>
                         <select id="adminCategoryFilter" class="admin-filter-select">
                             <option value="">All Categories</option>
-                            <option value="ROAD_DAMAGE">Road Damage & Potholes</option>
-                            <option value="STREETLIGHT">Street Light & Electrical</option>
-                            <option value="GARBAGE">Garbage & Solid Waste</option>
-                            <option value="WATER_LEAK">Water Leak & Drainage</option>
+                            <option value="BLOCKED_DRAIN">Blocked Drain</option>
+                            <option value="WATERLOGGING">Waterlogging / Overflow</option>
+                            <option value="WATER_LEAK">Water Leakage</option>
+                            <option value="GARBAGE_IN_DRAIN">Garbage in Drain</option>
+                            <option value="STAGNANT_WATER">Stagnant Water</option>
+                            <option value="DAMAGED_GRATE">Damaged Grate / Culvert</option>
                             <option value="OTHER">Other Issues</option>
                         </select>
                         <button
@@ -309,6 +317,7 @@
 </nav>
 
 <script src="language.js"></script>
+<script src="assign-modal.js"></script>
 <script src="admin.js"></script>
 
 </body>

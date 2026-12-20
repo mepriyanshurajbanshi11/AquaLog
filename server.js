@@ -24,7 +24,7 @@ if (!JWT_SECRET) {
 
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 10,
+    max: 100,
     standardHeaders: true,
     legacyHeaders: false,
     message: {
@@ -556,13 +556,13 @@ async function sendOTPEmail(
         await transporter.sendMail({
 
             from:
-                `"CivicFix" <${process.env.EMAIL_USER}>`,
+                `"AquaLog Campus Portal" <${process.env.EMAIL_USER}>`,
 
             to:
                 email,
 
             subject:
-                'CivicFix Email Verification OTP',
+                'AquaLog Email Verification OTP',
 
             text:
 `Hello ${name},
@@ -869,13 +869,13 @@ app.post(
                             await transporter.sendMail({
 
                                 from:
-                                    `"CivicFix" <${process.env.EMAIL_USER}>`,
+                                    `"AquaLog Campus Portal" <${process.env.EMAIL_USER}>`,
 
                                 to:
                                     user.email,
 
                                 subject:
-                                    'CivicFix Password Reset OTP',
+                                    'AquaLog Password Reset OTP',
 
                                 text:
 `Hello ${user.name},
@@ -1350,7 +1350,7 @@ app.get(
                 `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(numLat)}&lon=${encodeURIComponent(numLon)}&zoom=18&addressdetails=1`,
                 {
                     headers: {
-                        'User-Agent': 'CivicFixApp/1.0 (contact@civicfix.local)'
+                        'User-Agent': 'AquaLogCampusPortal/1.0 (contact@aqualog.campus)'
                     },
                     signal: AbortSignal.timeout(8000)
                 }
@@ -1411,7 +1411,6 @@ app.get(
                     const props = data.features[0].properties;
 
                     const parts = [
-                        props.name,
                         props.street,
                         props.locality || props.suburb || props.district,
                         props.city || props.town || props.village,
@@ -1588,7 +1587,7 @@ app.get(
                     `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(cand)}&limit=1`,
                     {
                         headers: {
-                            'User-Agent': 'CivicFixApp/1.0 (contact@civicfix.local)'
+                            'User-Agent': 'AquaLogCampusPortal/1.0 (contact@aqualog.campus)'
                         }
                     }
                 );
@@ -1641,6 +1640,116 @@ app.get(
 
 
 // =========================
+// AI IMAGE ANALYSIS (GEMINI VISION + LOCAL FALLBACK)
+// =========================
+
+const aiMemoryUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 }
+});
+
+const ALLOWED_AI_CATEGORIES = new Set([
+    'BLOCKED_DRAIN',
+    'WATERLOGGING',
+    'WATER_LEAK',
+    'GARBAGE_IN_DRAIN',
+    'STAGNANT_WATER',
+    'DAMAGED_GRATE',
+    'OTHER'
+]);
+const ALLOWED_AI_SEVERITIES = new Set(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
+
+app.post(
+    '/api/analyze-image',
+    authenticate,
+    aiMemoryUpload.single('image'),
+    async (req, res) => {
+        try {
+            if (!req.file) {
+                return res.status(400).json({ error: 'No image file provided' });
+            }
+
+            const aiEnabled = process.env.ENABLE_AI_ANALYSIS !== 'false';
+            const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+
+            if (!aiEnabled || !apiKey || apiKey === 'your_gemini_api_key_here') {
+                return res.json({
+                    enabled: false,
+                    message: 'Using local in-browser AI verification.'
+                });
+            }
+
+            const base64Data = req.file.buffer.toString('base64');
+            const mimeType = req.file.mimetype || 'image/jpeg';
+
+            const prompt = [
+                'You are an AI assistant for AquaLog, a Campus Water Body & Drainage Health Log Portal.',
+                'Analyze this uploaded photo and return ONLY a valid JSON object with these exact keys:',
+                '- isValidCivicIssue (boolean): true if the image shows a real-world campus water body, drainage blockage, waterlogging, pipe leak, stagnant water, garbage in drain, or damaged grate; false if it is a selfie, person portrait, indoor desk, meme, blank screen, or unrelated photo.',
+                '- category (string): MUST be one of: BLOCKED_DRAIN, WATERLOGGING, WATER_LEAK, GARBAGE_IN_DRAIN, STAGNANT_WATER, DAMAGED_GRATE, OTHER.',
+                '- severity (string): MUST be one of: LOW, MEDIUM, HIGH, CRITICAL.',
+                '- title (string): short clear issue title (max 80 chars). Empty string if isValidCivicIssue is false.',
+                '- description (string): concise 1-2 sentence description of the visible water/drainage issue. Empty string if isValidCivicIssue is false.',
+                '- confidence (number): value between 0 and 1.',
+                '- reason (string): brief 1-sentence explanation of what was detected in the photo.'
+            ].join('\n');
+
+            const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+            const aiResponse = await fetch(geminiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{
+                        parts: [
+                            { text: prompt },
+                            { inline_data: { mime_type: mimeType, data: base64Data } }
+                        ]
+                    }],
+                    generationConfig: {
+                        responseMimeType: 'application/json',
+                        temperature: 0.2
+                    }
+                })
+            });
+
+            if (!aiResponse.ok) {
+                return res.json({ enabled: false, message: 'Using local in-browser AI verification.' });
+            }
+
+            const aiPayload = await aiResponse.json();
+            const rawText = aiPayload?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!rawText) {
+                return res.json({ enabled: false, message: 'Using local in-browser AI verification.' });
+            }
+
+            const parsed = JSON.parse(rawText);
+            const isValid = Boolean(parsed.isValidCivicIssue);
+            const category = ALLOWED_AI_CATEGORIES.has(parsed.category) ? parsed.category : 'OTHER';
+            const severity = ALLOWED_AI_SEVERITIES.has(parsed.severity) ? parsed.severity : 'MEDIUM';
+            const confidence = Math.max(0, Math.min(1, Number(parsed.confidence) || 0.75));
+
+            return res.json({
+                enabled: true,
+                analysis: {
+                    isValidCivicIssue: isValid,
+                    category,
+                    severity,
+                    title: isValid ? String(parsed.title || '').slice(0, 150) : '',
+                    description: isValid ? String(parsed.description || '').slice(0, 500) : '',
+                    confidence,
+                    reason: String(parsed.reason || '')
+                }
+            });
+        } catch (err) {
+            console.error('Error in /api/analyze-image:', err);
+            return res.json({ enabled: false, message: 'Using local in-browser AI verification.' });
+        }
+    }
+);
+
+
+// =========================
 // CREATE ISSUE
 // =========================
 
@@ -1655,6 +1764,8 @@ app.post(
             title,
             description,
             severity,
+            campus_zone,
+            water_point_code,
             latitude,
             longitude,
             address
@@ -1842,6 +1953,10 @@ app.post(
                 }
 
 
+                const safeZone = String(campus_zone || 'General Campus').trim().substring(0, 100);
+                const safePointCode = water_point_code ? String(water_point_code).trim().substring(0, 30) : null;
+                const safeSeverity = severity || 'MEDIUM';
+
                 db.query(
                     `INSERT INTO issues
                     (
@@ -1850,18 +1965,22 @@ app.post(
                         title,
                         description,
                         severity,
+                        campus_zone,
+                        water_point_code,
                         latitude,
                         longitude,
                         address
                     )
                     VALUES
-                    (?, ?, ?, ?, ?, ?, ?, ?)`,
+                    (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                     [
                         req.user.id,
                         category,
                         title,
                         description || '',
-                        severity || 'MEDIUM',
+                        safeSeverity,
+                        safeZone,
+                        safePointCode,
                         lat,
                         lon,
                         safeAddress
@@ -1899,19 +2018,11 @@ app.post(
 
 
                         if (!req.file) {
-
                             return res.json({
-
-                                merged:
-                                    false,
-
-                                message:
-                                    'Civic issue reported successfully!',
-
+                                merged: false,
+                                message: 'Water & drainage health log submitted successfully!',
                                 issueId
-
                             });
-
                         }
 
 
@@ -1947,15 +2058,9 @@ app.post(
 
 
                                 res.json({
-
-                                    merged:
-                                        false,
-
-                                    message:
-                                        'Civic issue reported successfully!',
-
+                                    merged: false,
+                                    message: 'Water & drainage health log submitted successfully!',
                                     issueId
-
                                 });
 
                             }
@@ -1981,7 +2086,9 @@ app.get(
 
         const {
             category,
-            status
+            status,
+            zone,
+            severity
         } = req.query;
 
 
@@ -2029,11 +2136,47 @@ app.get(
 
         }
 
+        if (zone) {
 
-        query +=
-            ` ORDER BY
-                issues.upvote_count DESC,
-                issues.id DESC`;
+            query +=
+                ` AND issues.campus_zone = ?`;
+
+            params.push(
+                zone
+            );
+
+        }
+
+        if (severity && severity.toUpperCase() !== 'RECENT') {
+
+            query +=
+                ` AND UPPER(issues.severity) = UPPER(?)`;
+
+            params.push(
+                severity
+            );
+
+        }
+
+
+        if (severity && severity.toUpperCase() === 'RECENT') {
+            query +=
+                ` ORDER BY
+                    issues.created_at DESC,
+                    issues.id DESC`;
+        } else {
+            query +=
+                ` ORDER BY
+                    CASE UPPER(issues.severity)
+                        WHEN 'CRITICAL' THEN 1
+                        WHEN 'HIGH' THEN 2
+                        WHEN 'MEDIUM' THEN 3
+                        WHEN 'LOW' THEN 4
+                        ELSE 5
+                    END ASC,
+                    issues.created_at DESC,
+                    issues.id DESC`;
+        }
 
 
         db.query(
@@ -2794,63 +2937,140 @@ app.get(
     authenticate,
     (req, res) => {
 
-        if (
-            req.user.role !== 'ADMIN'
-        ) {
-
+        if (req.user.role !== 'ADMIN') {
             return res.status(403).json({
-                error:
-                    'Admins only'
+                error: 'Admins only'
             });
-
         }
-
 
         db.query(
             `SELECT
-                status,
-                COUNT(*) AS count
-             FROM issues
-             GROUP BY status`,
+                SUM(CASE WHEN status = 'OPEN' THEN 1 ELSE 0 END) AS openCount,
+                SUM(CASE WHEN status = 'IN_PROGRESS' THEN 1 ELSE 0 END) AS inProgressCount,
+                SUM(CASE WHEN status = 'RESOLVED' THEN 1 ELSE 0 END) AS resolvedCount,
+                COUNT(*) AS totalIssues,
+                SUM(CASE WHEN latitude IS NOT NULL AND longitude IS NOT NULL AND latitude != 0 AND longitude != 0 THEN 1 ELSE 0 END) AS geotaggedCount,
+                ROUND(AVG(CASE WHEN in_progress_at IS NOT NULL THEN TIMESTAMPDIFF(MINUTE, created_at, in_progress_at) / 60.0 ELSE NULL END), 1) AS avgResponseHours,
+                ROUND(AVG(CASE WHEN resolved_at IS NOT NULL THEN TIMESTAMPDIFF(MINUTE, created_at, resolved_at) / 60.0 ELSE NULL END), 1) AS avgResolutionHours
+             FROM issues`,
             [],
             (err, rows) => {
-
                 if (err) {
-
                     return res.status(500).json({
-                        error:
-                            'Failed to load statistics'
+                        error: 'Failed to load statistics'
                     });
-
                 }
 
+                const r = rows[0] || {};
+                const total = Number(r.totalIssues || 0);
+                const geotagged = Number(r.geotaggedCount || 0);
+                const geotagAccuracyPct = total > 0 ? Math.round((geotagged / total) * 100) : 100;
 
-                const stats = {
-
-                    OPEN: 0,
-
-                    IN_PROGRESS: 0,
-
-                    RESOLVED: 0
-
-                };
-
-
-                rows.forEach(row => {
-
-                    stats[row.status] =
-                        row.count;
-
-                });
-
-
-                res.json(stats);
-
+                db.query(
+                    `SELECT COUNT(*) AS waterPointsCount FROM campus_water_points`,
+                    [],
+                    (wpErr, wpRows) => {
+                        const waterPointsCount = (!wpErr && wpRows && wpRows[0]) ? Number(wpRows[0].waterPointsCount || 0) : 0;
+                        res.json({
+                            OPEN: Number(r.openCount || 0),
+                            IN_PROGRESS: Number(r.inProgressCount || 0),
+                            RESOLVED: Number(r.resolvedCount || 0),
+                            totalIssues: total,
+                            geotaggedCount: geotagged,
+                            geotagAccuracyPct,
+                            avgResponseHours: r.avgResponseHours !== null ? Number(r.avgResponseHours) : 0,
+                            avgResolutionHours: r.avgResolutionHours !== null ? Number(r.avgResolutionHours) : 0,
+                            waterPointsCount
+                        });
+                    }
+                );
             }
         );
-
     }
 );
+
+
+// =========================
+// CAMPUS WATER POINTS & PUBLIC METRICS
+// =========================
+
+app.get('/api/water-points', (req, res) => {
+    db.query(
+        `SELECT * FROM campus_water_points ORDER BY campus_zone ASC, point_code ASC`,
+        [],
+        (err, rows) => {
+            if (err) {
+                return res.status(500).json({ error: 'Failed to load campus water points' });
+            }
+            res.json(rows);
+        }
+    );
+});
+
+app.post('/api/water-points', authenticate, (req, res) => {
+    if (req.user.role !== 'ADMIN') {
+        return res.status(403).json({ error: 'Admins only' });
+    }
+    const { point_code, name, point_type, campus_zone, latitude, longitude, health_status } = req.body;
+    if (!point_code || !name || !point_type || !campus_zone || latitude === undefined || longitude === undefined) {
+        return res.status(400).json({ error: 'All water point fields are required' });
+    }
+    db.query(
+        `INSERT INTO campus_water_points (point_code, name, point_type, campus_zone, latitude, longitude, health_status)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+            String(point_code).trim().toUpperCase(),
+            String(name).trim(),
+            point_type,
+            String(campus_zone).trim(),
+            parseFloat(latitude),
+            parseFloat(longitude),
+            health_status || 'HEALTHY'
+        ],
+        (err, result) => {
+            if (err) {
+                return res.status(500).json({ error: 'Failed to register water point (code may already exist)' });
+            }
+            res.json({ message: 'Campus water/drainage point digitized successfully', id: result.insertId });
+        }
+    );
+});
+
+app.get('/api/metrics', (req, res) => {
+    db.query(
+        `SELECT
+            COUNT(*) AS totalIssues,
+            SUM(CASE WHEN status = 'OPEN' THEN 1 ELSE 0 END) AS openIssues,
+            SUM(CASE WHEN status = 'IN_PROGRESS' THEN 1 ELSE 0 END) AS inProgressIssues,
+            SUM(CASE WHEN status = 'RESOLVED' THEN 1 ELSE 0 END) AS resolvedIssues,
+            SUM(CASE WHEN latitude IS NOT NULL AND longitude IS NOT NULL AND latitude != 0 AND longitude != 0 THEN 1 ELSE 0 END) AS geotaggedCount,
+            ROUND(AVG(CASE WHEN in_progress_at IS NOT NULL THEN TIMESTAMPDIFF(MINUTE, created_at, in_progress_at) / 60.0 ELSE NULL END), 1) AS avgResponseHours,
+            ROUND(AVG(CASE WHEN resolved_at IS NOT NULL THEN TIMESTAMPDIFF(MINUTE, created_at, resolved_at) / 60.0 ELSE NULL END), 1) AS avgResolutionHours
+         FROM issues`,
+        [],
+        (err, rows) => {
+            if (err) {
+                return res.status(500).json({ error: 'Failed to load portal metrics' });
+            }
+            const r = rows[0] || {};
+            const total = Number(r.totalIssues || 0);
+            const geotagged = Number(r.geotaggedCount || 0);
+            db.query(`SELECT COUNT(*) AS waterPointsCount FROM campus_water_points`, [], (wpErr, wpRows) => {
+                const waterPointsCount = (!wpErr && wpRows && wpRows[0]) ? Number(wpRows[0].waterPointsCount || 0) : 0;
+                res.json({
+                    totalIssues: total,
+                    openIssues: Number(r.openIssues || 0),
+                    inProgressIssues: Number(r.inProgressIssues || 0),
+                    resolvedIssues: Number(r.resolvedIssues || 0),
+                    geotagAccuracyPct: total > 0 ? Math.round((geotagged / total) * 100) : 100,
+                    avgResponseHours: r.avgResponseHours !== null ? Number(r.avgResponseHours) : 0,
+                    avgResolutionHours: r.avgResolutionHours !== null ? Number(r.avgResolutionHours) : 0,
+                    waterPointsCount
+                });
+            });
+        }
+    );
+});
 
 
 // =========================
@@ -2862,22 +3082,19 @@ app.put(
     authenticate,
     (req, res) => {
 
-        if (
-            req.user.role !== 'ADMIN'
-        ) {
-
+        if (req.user.role !== 'ADMIN') {
             return res.status(403).json({
-                error:
-                    'Admins only'
+                error: 'Admins only'
             });
-
         }
 
-
         const {
-            status
+            status,
+            assigned_to,
+            assigned_phone,
+            work_progress,
+            maintenance_notes
         } = req.body;
-
 
         const allowedStatuses = [
             'OPEN',
@@ -2885,61 +3102,102 @@ app.put(
             'RESOLVED'
         ];
 
-
-        if (
-            !allowedStatuses.includes(
-                status
-            )
-        ) {
-
+        if (!allowedStatuses.includes(status)) {
             return res.status(400).json({
-                error:
-                    'Invalid status'
+                error: 'Invalid status'
             });
-
         }
 
+        const safeAssigned = assigned_to !== undefined ? (assigned_to ? String(assigned_to).trim().substring(0, 120) : null) : undefined;
+        const safePhone = assigned_phone !== undefined ? (assigned_phone ? String(assigned_phone).trim().substring(0, 30) : null) : undefined;
+        const parsedProgress = Number(work_progress);
+        const safeProgress = Number.isFinite(parsedProgress) ? Math.max(0, Math.min(100, Math.round(parsedProgress))) : 25;
+        const safeNotes = maintenance_notes !== undefined ? (maintenance_notes ? String(maintenance_notes).trim() : null) : undefined;
+
+        let setClauses = ['status = ?'];
+        const params = [status];
+
+        if (status === 'IN_PROGRESS') {
+            setClauses.push('in_progress_at = COALESCE(in_progress_at, NOW())');
+            setClauses.push('resolved_at = NULL');
+            setClauses.push('work_progress = ?');
+            params.push(safeProgress);
+        } else if (status === 'RESOLVED') {
+            setClauses.push('in_progress_at = COALESCE(in_progress_at, NOW())');
+            setClauses.push('resolved_at = COALESCE(resolved_at, NOW())');
+            setClauses.push('work_progress = 100');
+        } else if (status === 'OPEN') {
+            setClauses.push('resolved_at = NULL');
+            setClauses.push('assigned_to = NULL');
+            setClauses.push('assigned_phone = NULL');
+            setClauses.push('work_progress = 0');
+        }
+
+        if (status !== 'OPEN' && safeAssigned !== undefined) {
+            setClauses.push('assigned_to = ?');
+            params.push(safeAssigned);
+        }
+
+        if (status !== 'OPEN' && safePhone !== undefined) {
+            setClauses.push('assigned_phone = ?');
+            params.push(safePhone);
+        }
+
+        if (safeNotes !== undefined) {
+            setClauses.push('maintenance_notes = ?');
+            params.push(safeNotes);
+        }
+
+        params.push(req.params.id);
 
         db.query(
             `UPDATE issues
-             SET status = ?
+             SET ${setClauses.join(', ')}
              WHERE id = ?`,
-            [
-                status,
-                req.params.id
-            ],
+            params,
             (err, result) => {
-
                 if (err) {
-
                     return res.status(500).json({
-                        error:
-                            'Failed to update status'
+                        error: 'Failed to update status'
                     });
-
                 }
 
-
-                if (
-                    result.affectedRows === 0
-                ) {
-
+                if (result.affectedRows === 0) {
                     return res.status(404).json({
-                        error:
-                            'Issue not found'
+                        error: 'Issue not found'
                     });
-
                 }
-
 
                 res.json({
-                    message:
-                        `Status changed to ${status}`
+                    message: `Health log updated to ${status}`
                 });
 
+                if ((status === 'IN_PROGRESS' || status === 'RESOLVED') && process.env.EMAIL_USER && process.env.EMAIL_PASSWORD) {
+                    db.query(
+                        `SELECT u.email, u.name, i.title, i.address
+                         FROM issues i
+                         JOIN users u ON i.user_id = u.id
+                         WHERE i.id = ? LIMIT 1`,
+                        [req.params.id],
+                        async (infoErr, infoRows) => {
+                            if (infoErr || !infoRows || !infoRows.length) return;
+                            const { email, name, title, address } = infoRows[0];
+                            if (!email) return;
+                            try {
+                                await transporter.sendMail({
+                                    from: `"AquaLog Campus Portal" <${process.env.EMAIL_USER}>`,
+                                    to: email,
+                                    subject: `AquaLog Update: "${title}" is now ${status.replace('_', ' ')}`,
+                                    text: `Hi ${name || 'Reporter'},\n\nYour campus water/drainage log "${title}"${address ? ` (${address})` : ''} has been updated to: ${status.replace('_', ' ')}.\n\nThank you for helping keep our campus clean and flood-safe!\n— AquaLog Team`
+                                });
+                            } catch (mailErr) {
+                                console.warn('[StatusMail] Failed to send notification:', mailErr.message);
+                            }
+                        }
+                    );
+                }
             }
         );
-
     }
 );
 
@@ -3292,7 +3550,7 @@ app.listen(
     () => {
 
         console.log(
-            `CivicFix running on http://localhost:${PORT}`
+            `AquaLog - Campus Water Body & Drainage Health Log Portal running on http://localhost:${PORT}`
         );
 
         console.log(

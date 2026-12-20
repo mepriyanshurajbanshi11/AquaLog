@@ -658,7 +658,8 @@ input:disabled {
 
 .issue-detail-info p {
     padding: 15px;
-    background: #f8fafc;
+    background: var(--bg);
+    color: var(--text);
     border: 1px solid var(--border);
     border-radius: 10px;
 }
@@ -666,6 +667,7 @@ input:disabled {
 .issue-detail-info strong {
     display: block;
     margin-bottom: 4px;
+    color: var(--text);
 }
 
 .issue-detail-actions {
@@ -2626,8 +2628,9 @@ body {
 }
 
 /* --- LEAFLET DARK MAP FILTER --- */
+/* Keep satellite imagery crisp in dark mode (no invert) */
 [data-theme="dark"] .leaflet-tile {
-    filter: brightness(0.65) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.7);
+    filter: brightness(0.92);
 }
 
 [data-theme="dark"] .leaflet-container {
@@ -2803,4 +2806,199 @@ body {
     height: 18px;
     stroke: currentColor;
     pointer-events: none;
+}
+
+/* =========================
+   AI IMAGE ANALYSIS BOX
+   ========================= */
+.ai-analysis-box {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+}
+
+.ai-analysis-box.loading {
+    border-color: rgba(59, 130, 246, 0.45);
+    background: rgba(59, 130, 246, 0.08);
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.ai-analysis-box.success {
+    border-color: rgba(22, 163, 74, 0.45);
+    background: rgba(22, 163, 74, 0.1);
+}
+
+.ai-analysis-box.warning {
+    border-color: rgba(217, 119, 6, 0.5);
+    background: rgba(217, 119, 6, 0.12);
+}
+
+.ai-analysis-box.error {
+    border-color: rgba(220, 38, 38, 0.6);
+    background: rgba(220, 38, 38, 0.12);
+    color: #fca5a5;
+}
+
+.ai-analysis-box.info {
+    border-color: rgba(100, 116, 139, 0.45);
+    background: rgba(100, 116, 139, 0.1);
+}
+
+.ai-analysis-header {
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+
+.ai-analysis-reason {
+    font-size: 0.85rem;
+    opacity: 0.9;
+}
+
+.ai-analysis-actions {
+    margin-top: 8px;
+}
+
+.ai-apply-btn {
+    padding: 6px 12px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    border-radius: 8px;
+    border: 1px solid var(--primary);
+    background: var(--primary);
+    color: #ffffff;
+    cursor: pointer;
+}
+
+/* =========================
+   ASSIGNMENT MODAL & PROGRESS BAR
+   ========================= */
+.assign-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 9999;
+}
+
+.assign-modal-card {
+    width: 100%;
+    max-width: 430px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+}
+
+.assign-modal-card h3 {
+    margin: 0 0 6px 0;
+    font-size: 1.1rem;
+}
+
+.assign-modal-sub {
+    margin: 0 0 12px 0;
+    font-size: 0.86rem;
+    color: var(--muted);
+}
+
+.assign-modal-card label {
+    display: block;
+    font-size: 0.84rem;
+    font-weight: 600;
+    margin-bottom: 5px;
+    color: var(--text);
+}
+
+.assign-modal-card select,
+.assign-modal-card input[type="text"],
+.assign-modal-card input[type="range"] {
+    width: 100%;
+    padding: 9px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+}
+
+.assign-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.assign-btn-cancel {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+}
+
+.assign-btn-save {
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: none;
+    background: var(--primary);
+    color: #ffffff;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.whatsapp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(34, 197, 94, 0.14);
+    color: #16a34a;
+    border: 1px solid rgba(34, 197, 94, 0.35);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+[data-theme="dark"] .whatsapp-chip {
+    color: #4ade80;
+}
+
+.work-progress-wrap {
+    margin-top: 8px;
+    margin-bottom: 6px;
+}
+
+.work-progress-label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+}
+
+.work-progress-track {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--border);
+    overflow: hidden;
+}
+
+.work-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #0284c7, #16a34a);
+    transition: width 0.3s ease;
 }

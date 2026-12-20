@@ -403,10 +403,17 @@ function initReportMap(initialLat, initialLng, accuracy) {
             zoomControl: true
         }).setView([defaultLat, defaultLng], zoomLevel);
 
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            maxZoom: 19,
+            attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics'
+        });
+        const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
-        }).addTo(reportMap);
+        });
+
+        satelliteLayer.addTo(reportMap);
+        L.control.layers({ 'Satellite': satelliteLayer, 'Street Map': streetLayer }).addTo(reportMap);
 
         if (hasCoords) {
             reportMarker = L.marker([defaultLat, defaultLng], {
@@ -1032,7 +1039,7 @@ function stampWatermark(sourceElement, sourceWidth, sourceHeight) {
 
     const now = new Date();
     const dateText = `🕒 ${now.toLocaleDateString()} ${now.toLocaleTimeString()}`;
-    const brandText = '🛡️ CIVICFIX VERIFIED EVIDENCE';
+    const brandText = '💧 AQUALOG CAMPUS VERIFIED EVIDENCE';
 
     // Watermark banner styling
     const bannerHeight = Math.max(56, Math.round(height * 0.11));
@@ -1076,22 +1083,354 @@ function stampWatermark(sourceElement, sourceWidth, sourceHeight) {
                         src="${previewUrl}"
                         alt="Watermarked Evidence"
                         style="
-                            width: 100%;
-                            max-width: 320px;
-                            height: 200px;
+                            width: auto;
+                            max-width: 100%;
+                            max-height: 260px;
                             border-radius: 12px;
-                            object-fit: cover;
+                            object-fit: contain;
                             border: 2px solid var(--primary);
                             display: block;
                         "
                     >
-                    <span class="watermark-badge">
-                        ✅ Stamped: GPS & Verification Timestamp
-                    </span>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px;">
+                        <span class="watermark-badge" style="margin-top: 0;">
+                            ✅ Stamped: GPS &amp; Verification Timestamp
+                        </span>
+                        <button type="button" id="removePhotoBtn" style="padding: 5px 10px; font-size: 12px; border-radius: 8px; border: 1px solid #fca5a5; background: rgba(220,38,38,0.12); color: #f87171; cursor: pointer; font-weight: 600;">
+                            🗑️ Remove / Retake
+                        </button>
+                    </div>
                 </div>
             `;
+            const removeBtn = document.getElementById('removePhotoBtn');
+            if (removeBtn) {
+                removeBtn.addEventListener('click', () => {
+                    activeEvidenceBlob = null;
+                    isEvidenceRejected = false;
+                    if (issuePhoto) issuePhoto.value = '';
+                    photoPreview.innerHTML = '';
+                    const aiBox = document.getElementById('aiAnalysisBox');
+                    if (aiBox) { aiBox.style.display = 'none'; aiBox.innerHTML = ''; }
+                });
+            }
         }
+
+        analyzeIssueImage(blob);
     }, 'image/jpeg', 0.92);
+}
+
+let lastAiAnalysis = null;
+let isEvidenceRejected = false;
+let cocoModelPromise = null;
+let mobileNetPromise = null;
+
+const CATEGORY_LABELS = {
+    BLOCKED_DRAIN: 'Blocked Drain',
+    WATERLOGGING: 'Waterlogging / Overflow',
+    WATER_LEAK: 'Water Leakage',
+    GARBAGE_IN_DRAIN: 'Garbage in Drain',
+    STAGNANT_WATER: 'Stagnant Water',
+    DAMAGED_GRATE: 'Damaged Drain Grate',
+    OTHER: 'Other Water / Drainage Issue'
+};
+
+const STRICT_INDOOR_CLASSES = new Set([
+    'bed', 'couch', 'laptop', 'tv', 'dining table', 'chair', 'cell phone'
+]);
+
+const GARBAGE_HINT_CLASSES = new Set([
+    'bottle', 'cup', 'wine glass', 'bowl', 'banana', 'apple', 'orange'
+]);
+
+function getLocalVisionModel() {
+    if (typeof cocoSsd === 'undefined') return null;
+    if (!cocoModelPromise) cocoModelPromise = cocoSsd.load();
+    return cocoModelPromise;
+}
+
+function getMobileNetModel() {
+    if (typeof mobilenet === 'undefined') return null;
+    if (!mobileNetPromise) mobileNetPromise = mobilenet.load({ version: 2, alpha: 1.0 });
+    return mobileNetPromise;
+}
+
+function inferCategoryFromMobileNet(preds) {
+    const top2 = preds.slice(0, 2);
+    const joined = top2.map((p) => p.className.toLowerCase()).join(' | ');
+    const topProb = top2[0] ? top2[0].probability : 0.65;
+
+    if (/\b(ashcan|trash can|garbage truck|dumpster|plastic bag|carton)\b/.test(joined)) {
+        return { category: 'GARBAGE_IN_DRAIN', confidence: Math.max(0.7, topProb), label: top2[0]?.className || 'waste/bin' };
+    }
+    if (/\b(manhole|sewer|drain|fountain|puddle|lakeside|breakwater)\b/.test(joined)) {
+        return { category: 'BLOCKED_DRAIN', confidence: Math.max(0.68, topProb), label: top2[0]?.className || 'drain/water' };
+    }
+    return null;
+}
+
+async function runLocalTensorFlowCheck(blob) {
+    const modelPromise = getLocalVisionModel();
+    const mnPromise = getMobileNetModel();
+    if (!modelPromise && !mnPromise) return null;
+
+    const [model, mnModel] = await Promise.all([
+        modelPromise || Promise.resolve(null),
+        mnPromise || Promise.resolve(null)
+    ]);
+
+    const objectUrl = URL.createObjectURL(blob);
+
+    try {
+        const img = new Image();
+        await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = reject;
+            img.src = objectUrl;
+        });
+
+        try {
+            const sampleCanvas = document.createElement('canvas');
+            sampleCanvas.width = 64;
+            sampleCanvas.height = 64;
+            const sCtx = sampleCanvas.getContext('2d');
+            sCtx.drawImage(img, 0, 0, 64, 64);
+            const pixels = sCtx.getImageData(0, 0, 64, 64).data;
+            let sum = 0;
+            let sumSq = 0;
+            const count = 64 * 64;
+            for (let i = 0; i < pixels.length; i += 4) {
+                const lum = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+                sum += lum;
+                sumSq += lum * lum;
+            }
+            const mean = sum / count;
+            const stdDev = Math.sqrt(Math.max(0, sumSq / count - mean * mean));
+
+            if (mean < 20 || mean > 248 || stdDev < 8) {
+                return {
+                    isValidCivicIssue: false,
+                    category: 'OTHER',
+                    severity: 'LOW',
+                    title: '',
+                    description: '',
+                    confidence: 0.95,
+                    reason: 'Photo appears too dark, overexposed, or blank.'
+                };
+            }
+        } catch (e) {}
+
+        const imgArea = Math.max(1, (img.naturalWidth || 1) * (img.naturalHeight || 1));
+        const predictions = model ? await model.detect(img) : [];
+
+        const hasOutdoorVehicleOrLight = predictions.some(
+            (p) => ['car', 'truck', 'motorcycle', 'bicycle', 'traffic light', 'fire hydrant', 'stop sign'].includes(p.class) && p.score >= 0.45
+        );
+
+        const dominantPerson = predictions.find((p) => {
+            if (p.class !== 'person' || p.score < 0.55) return false;
+            const [, , bw, bh] = p.bbox || [0, 0, 0, 0];
+            return ((bw * bh) / imgArea) >= 0.30;
+        });
+
+        if (dominantPerson && !hasOutdoorVehicleOrLight) {
+            return {
+                isValidCivicIssue: false,
+                category: 'OTHER',
+                severity: 'LOW',
+                title: '',
+                description: '',
+                confidence: dominantPerson.score,
+                reason: `Detected "person" (${Math.round(dominantPerson.score * 100)}% confidence), which is not a campus water body or drainage issue.`
+            };
+        }
+
+        const indoorObj = predictions.find(
+            (p) => STRICT_INDOOR_CLASSES.has(p.class) && p.score >= 0.45
+        );
+
+        if (indoorObj) {
+            return {
+                isValidCivicIssue: false,
+                category: 'OTHER',
+                severity: 'LOW',
+                title: '',
+                description: '',
+                confidence: indoorObj.score,
+                reason: `Detected "${indoorObj.class}" (${Math.round(indoorObj.score * 100)}% confidence), which looks like an indoor object rather than a water/drainage issue.`
+            };
+        }
+
+        const garbageHint = predictions.find(
+            (p) => GARBAGE_HINT_CLASSES.has(p.class) && p.score >= 0.45
+        );
+        if (garbageHint) {
+            return {
+                isValidCivicIssue: true,
+                category: 'GARBAGE_IN_DRAIN',
+                severity: 'MEDIUM',
+                title: 'Waste / litter spotted near drainage',
+                description: `Detected discarded items (${garbageHint.class}) in the uploaded photo.`,
+                confidence: garbageHint.score,
+                reason: `Local AI detected "${garbageHint.class}" (${Math.round(garbageHint.score * 100)}%).`
+            };
+        }
+
+        if (mnModel) {
+            const mnPreds = await mnModel.classify(img, 3);
+            const inferred = inferCategoryFromMobileNet(mnPreds);
+            if (inferred) {
+                return {
+                    isValidCivicIssue: true,
+                    category: inferred.category,
+                    severity: 'MEDIUM',
+                    title: `${CATEGORY_LABELS[inferred.category] || inferred.category} issue`,
+                    description: `Local AI identified visual features matching ${inferred.label}.`,
+                    confidence: inferred.confidence,
+                    reason: `Local AI classified scene as "${inferred.label}" (${CATEGORY_LABELS[inferred.category]}).`
+                };
+            }
+        }
+
+        const top = predictions[0];
+        return {
+            isValidCivicIssue: true,
+            category: '',
+            severity: '',
+            title: '',
+            description: '',
+            confidence: top ? top.score : 0.85,
+            reason: 'Photo verified for campus water & drainage reporting.'
+        };
+    } finally {
+        URL.revokeObjectURL(objectUrl);
+    }
+}
+
+function syncSeverityUI(severityValue) {
+    const severitySelect = document.getElementById('severity');
+    if (severitySelect) severitySelect.value = severityValue;
+    document.querySelectorAll('.severity-pill-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.val === severityValue);
+    });
+}
+
+function applyAiSuggestions(analysis, forceOverwrite = false) {
+    if (!analysis || !analysis.isValidCivicIssue) return;
+    const categoryEl = document.getElementById('category');
+    const titleEl = document.getElementById('title');
+    const descEl = document.getElementById('description');
+
+    if (categoryEl && analysis.category && (forceOverwrite || !categoryEl.value)) {
+        categoryEl.value = analysis.category;
+    }
+    if (forceOverwrite || !titleEl?.value.trim()) {
+        if (titleEl && analysis.title) titleEl.value = analysis.title;
+    }
+    if (forceOverwrite || !descEl?.value.trim()) {
+        if (descEl && analysis.description) descEl.value = analysis.description;
+    }
+    if (analysis.severity) {
+        syncSeverityUI(analysis.severity);
+    }
+}
+
+function renderAiResult(aiBox, analysis, sourceLabel) {
+    lastAiAnalysis = analysis;
+    const pct = Math.round((analysis.confidence || 0.75) * 100);
+
+    if (!analysis.isValidCivicIssue) {
+        isEvidenceRejected = true;
+        activeEvidenceBlob = null;
+        if (issuePhoto) issuePhoto.value = '';
+
+        aiBox.className = 'ai-analysis-box error';
+        aiBox.innerHTML = '';
+
+        const header = document.createElement('div');
+        header.className = 'ai-analysis-header';
+        header.textContent = `❌ Invalid image! Please take another photo (${pct}% confidence)`;
+
+        const reason = document.createElement('div');
+        reason.className = 'ai-analysis-reason';
+        reason.textContent = (analysis.reason ? `${analysis.reason} ` : '') +
+            'Only campus water body or drainage issues (blocked drain, waterlogging, water leak, stagnant water, garbage in drain, or damaged grate) are accepted.';
+
+        aiBox.appendChild(header);
+        aiBox.appendChild(reason);
+        return;
+    }
+
+    lastAiAnalysis = analysis;
+    applyAiSuggestions(analysis, false);
+    aiBox.className = 'ai-analysis-box success';
+    aiBox.innerHTML = '';
+
+    const header = document.createElement('div');
+    header.className = 'ai-analysis-header';
+    header.textContent = analysis.category
+        ? `🤖 ${sourceLabel}: ${CATEGORY_LABELS[analysis.category] || analysis.category} • Severity: ${analysis.severity || 'MEDIUM'} (${pct}% confidence)`
+        : `✅ ${sourceLabel}: Valid photo accepted`;
+
+    const reason = document.createElement('div');
+    reason.className = 'ai-analysis-reason';
+    reason.textContent = analysis.reason || analysis.title || 'Photo verified for water & drainage health log.';
+
+    aiBox.appendChild(header);
+    aiBox.appendChild(reason);
+}
+
+async function analyzeIssueImage(blob) {
+    const aiBox = document.getElementById('aiAnalysisBox');
+    if (!aiBox || !blob) return;
+
+    lastAiAnalysis = null;
+    isEvidenceRejected = false;
+    aiBox.style.display = 'block';
+    aiBox.className = 'ai-analysis-box loading';
+    aiBox.innerHTML = '<span>🔍 Analyzing photo with AI to verify water/drainage issue...</span>';
+
+    try {
+        const formData = new FormData();
+        formData.append('image', blob, 'evidence.jpg');
+
+        const res = await fetch('/api/analyze-image', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` },
+            body: formData
+        });
+
+        const data = await res.json();
+
+        if (res.ok && data.enabled && data.analysis) {
+            renderAiResult(aiBox, data.analysis, 'AI Detected');
+            return;
+        }
+
+        aiBox.className = 'ai-analysis-box loading';
+        aiBox.innerHTML = '<span>🔍 Running local AI photo verification (TensorFlow.js)...</span>';
+
+        const localResult = await runLocalTensorFlowCheck(blob);
+        if (localResult) {
+            renderAiResult(aiBox, localResult, 'Local AI');
+            return;
+        }
+
+        aiBox.className = 'ai-analysis-box info';
+        aiBox.style.display = 'block';
+        aiBox.innerHTML = '';
+        const infoHeader = document.createElement('div');
+        infoHeader.className = 'ai-analysis-header';
+        infoHeader.textContent = 'ℹ️ Photo ready for submission';
+        const infoMsg = document.createElement('div');
+        infoMsg.className = 'ai-analysis-reason';
+        infoMsg.textContent = data.message || 'You can continue filling the form manually.';
+        aiBox.appendChild(infoHeader);
+        aiBox.appendChild(infoMsg);
+    } catch (err) {
+        console.warn('AI image analysis skipped:', err.message);
+        aiBox.style.display = 'none';
+        aiBox.innerHTML = '';
+    }
 }
 
 /**
@@ -1300,6 +1639,11 @@ async function submitIssue(event, force = false) {
         event.preventDefault();
     }
 
+    if (isEvidenceRejected) {
+        alert('Invalid image! Please take or upload another photo showing a valid campus water or drainage issue.');
+        return;
+    }
+
     const category = document.getElementById('category').value;
     const title = document.getElementById('title').value.trim();
     const description = document.getElementById('description').value.trim();
@@ -1345,10 +1689,12 @@ async function submitIssue(event, force = false) {
     }
 
     const formData = new FormData();
+    const campusZoneEl = document.getElementById('campusZone');
     formData.append('category', category);
     formData.append('title', title);
     formData.append('description', description);
     formData.append('severity', severity);
+    formData.append('campus_zone', campusZoneEl ? campusZoneEl.value : 'General Campus');
     formData.append('address', address);
     formData.append('latitude', latNum.toFixed(7));
     formData.append('longitude', lonNum.toFixed(7));
@@ -2141,9 +2487,9 @@ function escapeHTML(value) {
     }
     loadDashboardKpis();
 
-    // 3. 4-Step Wizard Stepper Controller
+    // 3. 2-Step Wizard Stepper Controller
     let currentStep = 1;
-    const totalSteps = 4;
+    const totalSteps = 2;
 
     async function goToStep(step) {
         if (step < 1 || step > totalSteps) return;

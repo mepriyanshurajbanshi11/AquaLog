@@ -1,7 +1,7 @@
 {
-  "name": "CivicFix - Smart Civic Hazard Tracker",
-  "short_name": "CivicFix",
-  "description": "Smart Civic Issue & Road Hazard Tracker for reporting and resolving community hazards",
+  "name": "AquaLog - Campus Water Body & Drainage Health Log Portal",
+  "short_name": "AquaLog",
+  "description": "Campus Water Body & Drainage Health Log Portal for geotagged monitoring, early blockage alerts, and maintenance tracking (SDG 6 & SDG 13).",
   "start_url": "/dashboard.html",
   "display": "standalone",
   "orientation": "portrait-primary",

@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Community Issues - CivicFix</title>
-    <meta name="description" content="CivicFix Community Issues — View, filter, and track civic issues across your city in grid and map views.">
+    <title>Campus Health Logs - AquaLog</title>
+    <meta name="description" content="AquaLog Campus Health Logs — View, filter, and track water body and drainage issues across campus in grid and map views.">
 
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0284c7">
@@ -330,8 +330,8 @@
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="21" x2="21" y2="21"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/><line x1="2" y1="21" x2="22" y2="21"/></svg>
                 </div>
                 <div class="sidebar-brand-text">
-                    <h1>Civic<span>Fix</span></h1>
-                    <p>Smart Civic Issue Tracker</p>
+                    <h1>Aqua<span>Log</span></h1>
+                    <p>Campus Water &amp; Drainage Portal</p>
                 </div>
             </div>
 
@@ -460,8 +460,8 @@
         <main class="app-content community-page" id="main-content">
 
             <section class="community-header">
-                <h1 style="font-size: 26px; font-weight: 800; color: var(--text);">Reported Civic Issues</h1>
-                <p>Browse problems reported by local citizens, check resolution progress, and upvote pressing neighborhood hazards.</p>
+                <h1 style="font-size: 26px; font-weight: 800; color: var(--text);">Campus Water &amp; Drainage Health Logs</h1>
+                <p>Browse reported water body and drainage issues across campus, track resolution progress, and upvote urgent blockages or overflows.</p>
             </section>
 
             <div id="pageMessage" class="page-message"></div>
@@ -471,13 +471,12 @@
                     <label for="categoryFilter">Category</label>
                     <select id="categoryFilter">
                         <option value="">All Categories</option>
-                        <option value="POTHOLE">Pothole</option>
-                        <option value="GARBAGE">Garbage</option>
-                        <option value="STREETLIGHT">Streetlight</option>
-                        <option value="DRAINAGE">Drainage</option>
-                        <option value="ROAD_DAMAGE">Road Damage</option>
-                        <option value="WATER_LEAK">Water Leak</option>
-                        <option value="TRAFFIC">Traffic Problem</option>
+                        <option value="BLOCKED_DRAIN">Blocked Drain</option>
+                        <option value="WATERLOGGING">Waterlogging / Overflow</option>
+                        <option value="WATER_LEAK">Water Leakage</option>
+                        <option value="GARBAGE_IN_DRAIN">Garbage in Drain</option>
+                        <option value="STAGNANT_WATER">Stagnant Water</option>
+                        <option value="DAMAGED_GRATE">Damaged Grate / Culvert</option>
                         <option value="OTHER">Other</option>
                     </select>
                 </div>
@@ -489,6 +488,18 @@
                         <option value="OPEN">Open</option>
                         <option value="IN_PROGRESS">In Progress</option>
                         <option value="RESOLVED">Resolved</option>
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label for="severityFilter">Severity / Sort</label>
+                    <select id="severityFilter">
+                        <option value="">All Severities (Critical → Low)</option>
+                        <option value="RECENT">Recent (Newest First)</option>
+                        <option value="CRITICAL">Critical Only</option>
+                        <option value="HIGH">High Only</option>
+                        <option value="MEDIUM">Medium Only</option>
+                        <option value="LOW">Low Only</option>
                     </select>
                 </div>
 

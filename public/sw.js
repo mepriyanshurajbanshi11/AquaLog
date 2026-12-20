@@ -1,4 +1,4 @@
-const CACHE_NAME = 'civicfix-v6';
+const CACHE_NAME = 'aqualog-v1';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

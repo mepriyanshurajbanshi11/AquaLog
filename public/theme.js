@@ -17,7 +17,7 @@
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
         window.addEventListener('load', () => {
             navigator.serviceWorker.register('/sw.js')
-                .then(reg => console.log('CivicFix Service Worker active:', reg.scope))
+                .then(reg => console.log('AquaLog Service Worker active:', reg.scope))
                 .catch(err => console.warn('Service Worker registration skipped:', err));
         });
     }

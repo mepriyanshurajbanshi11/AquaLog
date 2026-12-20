@@ -255,6 +255,15 @@ async function loadAdminDashboard() {
         resolvedCount.textContent = resVal;
         if (totalCount) totalCount.textContent = totalVal;
 
+        const kpiGeotagPct = document.getElementById('kpiGeotagPct');
+        const kpiAvgResponse = document.getElementById('kpiAvgResponse');
+        const kpiAvgResolution = document.getElementById('kpiAvgResolution');
+        const kpiWaterPoints = document.getElementById('kpiWaterPoints');
+        if (kpiGeotagPct) kpiGeotagPct.textContent = `${stats.geotagAccuracyPct ?? 100}%`;
+        if (kpiAvgResponse) kpiAvgResponse.textContent = stats.avgResponseHours ? `${stats.avgResponseHours} hrs` : 'N/A';
+        if (kpiAvgResolution) kpiAvgResolution.textContent = stats.avgResolutionHours ? `${stats.avgResolutionHours} hrs` : 'N/A';
+        if (kpiWaterPoints) kpiWaterPoints.textContent = `${stats.waterPointsCount ?? 0} logged`;
+
         // Load all reports
         const issuesResponse =
             await fetch('/api/issues');
@@ -307,10 +316,10 @@ function updateCategoryProgressBars(issues) {
     if (!Array.isArray(issues) || issues.length === 0) return;
 
     const total = issues.length;
-    const roadCount = issues.filter(i => i.category === 'ROAD_DAMAGE' || i.category === 'POTHOLE').length;
-    const lightCount = issues.filter(i => i.category === 'STREETLIGHT').length;
-    const garbageCount = issues.filter(i => i.category === 'GARBAGE').length;
-    const waterCount = issues.filter(i => i.category === 'WATER_LEAK' || i.category === 'DRAINAGE').length;
+    const roadCount = issues.filter(i => i.category === 'BLOCKED_DRAIN' || i.category === 'DAMAGED_GRATE').length;
+    const lightCount = issues.filter(i => i.category === 'WATERLOGGING').length;
+    const garbageCount = issues.filter(i => i.category === 'GARBAGE_IN_DRAIN' || i.category === 'STAGNANT_WATER' || i.category === 'WATER_BODY_POLLUTION').length;
+    const waterCount = issues.filter(i => i.category === 'WATER_LEAK').length;
 
     const roadPct = Math.round((roadCount / total) * 100);
     const lightPct = Math.round((lightCount / total) * 100);
@@ -447,6 +456,25 @@ function renderIssues(issues) {
                             📅 ${formatDate(issue.created_at)}
                         </p>
 
+                        ${issue.assigned_to ? `
+                            <p class="issue-date" style="margin-top: 6px;">
+                                👷 Assigned: <strong>${escapeHtml(issue.assigned_to)}</strong>
+                                ${issue.assigned_phone ? ` • <a class="whatsapp-chip" href="https://wa.me/${escapeHtml(issue.assigned_phone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hi ${issue.assigned_to}, regarding AquaLog Issue #${issue.id}: ${issue.title}`)}" target="_blank" rel="noopener">💬 ${escapeHtml(issue.assigned_phone)}</a>` : ''}
+                            </p>
+                        ` : ''}
+
+                        ${(issue.status === 'IN_PROGRESS' || issue.status === 'RESOLVED') ? `
+                            <div class="work-progress-wrap">
+                                <div class="work-progress-label">
+                                    <span>Work Progress</span>
+                                    <span>${issue.status === 'RESOLVED' ? 100 : (Number(issue.work_progress) || 0)}%</span>
+                                </div>
+                                <div class="work-progress-track">
+                                    <div class="work-progress-fill" style="width: ${issue.status === 'RESOLVED' ? 100 : (Number(issue.work_progress) || 0)}%;"></div>
+                                </div>
+                            </div>
+                        ` : ''}
+
                         <div style="margin-top: 10px; margin-bottom: 8px;">
                             <a href="/issue.html?id=${issue.id}" style="color: var(--primary, #0284c7); font-size: 13.5px; font-weight: 700; text-decoration: none;">
                                 🔍 View Details & Community Timeline &rarr;
@@ -458,17 +486,13 @@ function renderIssues(issues) {
                             class="admin-action-buttons">
 
                             ${
-                                !isInProgress
+                                !isInProgress && !isResolved
                                     ? `
                                         <button
                                             type="button"
                                             class="auth-button"
                                             style="background: #f59e0b; border-color: #f59e0b; color: white;"
-                                            onclick="updateStatus(
-                                                ${issue.id},
-                                                'IN_PROGRESS',
-                                                this
-                                            )">
+                                            onclick="handleMarkInProgress(${issue.id}, this)">
                                             ⏳ Mark In Progress
                                         </button>
                                     `
@@ -536,10 +560,27 @@ function renderIssues(issues) {
 // UPDATE STATUS
 // =========================
 
+async function handleMarkInProgress(issueId, button) {
+    const issue = allAdminIssues.find((i) => Number(i.id) === Number(issueId)) || {};
+    if (typeof window.openAssignWorkModal === 'function') {
+        window.openAssignWorkModal({
+            currentAssignee: issue.assigned_to || '',
+            currentPhone: issue.assigned_phone || '',
+            currentProgress: issue.work_progress || 25,
+            onConfirm: async (payload) => {
+                await updateStatus(issueId, 'IN_PROGRESS', button, payload);
+            }
+        });
+    } else {
+        await updateStatus(issueId, 'IN_PROGRESS', button);
+    }
+}
+
 async function updateStatus(
     issueId,
     status,
-    button
+    button,
+    extraPayload = {}
 ) {
 
     const originalText =
@@ -568,7 +609,8 @@ async function updateStatus(
                     },
 
                     body: JSON.stringify({
-                        status
+                        status,
+                        ...extraPayload
                     })
                 }
             );
@@ -731,13 +773,7 @@ function applyAdminFilters() {
 
     const filtered = allAdminIssues.filter(issue => {
         const matchesStatus = !statusVal || issue.status === statusVal;
-        const matchesCategory = !categoryVal || (
-            categoryVal === 'ROAD_DAMAGE'
-                ? (issue.category === 'ROAD_DAMAGE' || issue.category === 'POTHOLE')
-                : (categoryVal === 'WATER_LEAK'
-                    ? (issue.category === 'WATER_LEAK' || issue.category === 'DRAINAGE')
-                    : issue.category === categoryVal)
-        );
+        const matchesCategory = !categoryVal || issue.category === categoryVal;
         const matchesSearch = !searchVal || (
             (issue.title || '').toLowerCase().includes(searchVal) ||
             (issue.category || '').toLowerCase().includes(searchVal) ||
@@ -790,7 +826,7 @@ if (exportBtn) {
         const csvContent = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csvRows.join('\n'));
         const link = document.createElement('a');
         link.setAttribute('href', csvContent);
-        link.setAttribute('download', `CivicFix_Issues_Export_${new Date().toISOString().slice(0, 10)}.csv`);
+        link.setAttribute('download', `AquaLog_Health_Logs_Export_${new Date().toISOString().slice(0, 10)}.csv`);
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
