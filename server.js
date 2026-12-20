@@ -51,8 +51,9 @@ app.use(
 // UPLOADS
 // =========================
 
-const uploadsDir =
-    path.join(__dirname, 'uploads');
+const uploadsDir = process.env.VERCEL
+    ? path.join('/tmp', 'uploads')
+    : path.join(__dirname, 'uploads');
 
 if (!fs.existsSync(uploadsDir)) {
     fs.mkdirSync(
@@ -3545,17 +3546,21 @@ app.use(
 // START SERVER
 // =========================
 
-app.listen(
-    PORT,
-    () => {
+if (!process.env.VERCEL) {
+    app.listen(
+        PORT,
+        () => {
 
-        console.log(
-            `AquaLog - Campus Water Body & Drainage Health Log Portal running on http://localhost:${PORT}`
-        );
+            console.log(
+                `AquaLog - Campus Water Body & Drainage Health Log Portal running on http://localhost:${PORT}`
+            );
 
-        console.log(
-            'Photo upload is enabled.'
-        );
+            console.log(
+                'Photo upload is enabled.'
+            );
 
-    }
-);
+        }
+    );
+}
+
+module.exports = app;
