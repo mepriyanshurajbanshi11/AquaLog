@@ -161,9 +161,6 @@
                         </p>
                     </div>
                     <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                        <button type="button" id="openQrModalBtn" class="auth-button" style="width: auto; height: 40px; padding: 0 16px; margin: 0; font-size: 13.5px; background: #0284c7; border-color: #0284c7;">
-                            📱 Zone QR Codes
-                        </button>
                         <button type="button" id="printReportBtn" class="auth-button" style="width: auto; height: 40px; padding: 0 16px; margin: 0; font-size: 13.5px; background: #16a34a; border-color: #16a34a;">
                             🖨️ Print EVS Audit Report
                         </button>
@@ -343,28 +340,7 @@
     </a>
 </nav>
 
-<!-- CAMPUS ZONE QR CODES MODAL -->
-<div id="qrModalBackdrop" class="assign-modal-backdrop" style="display: none;">
-    <div class="assign-modal-card" style="max-width: 780px; max-height: 88vh; overflow-y: auto;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-            <h3 style="margin: 0;">📱 Campus Zone QR Codes</h3>
-            <div style="display: flex; gap: 8px;">
-                <button type="button" id="printQrBtn" class="assign-btn-save" style="padding: 6px 12px; font-size: 12.5px;">🖨️ Print QR Sheet</button>
-                <button type="button" id="closeQrModalBtn" class="assign-btn-cancel" style="padding: 6px 12px; font-size: 12.5px;">Close</button>
-            </div>
-        </div>
-        <p class="assign-modal-sub">Scan any QR code on your phone (same Wi-Fi) or paste your live Vercel URL below.</p>
-        <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap;">
-            <label for="qrBaseUrlInput" style="font-size: 12.5px; font-weight: 700; margin: 0;">QR Base URL:</label>
-            <input type="text" id="qrBaseUrlInput" style="flex: 1; min-width: 220px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px;" placeholder="http://192.168.1.6:3000">
-            <button type="button" id="refreshQrUrlBtn" class="assign-btn-save" style="padding: 6px 12px; font-size: 12.5px;">Update QRs</button>
-        </div>
-        <div id="qrGridContainer" class="qr-grid"></div>
-    </div>
-</div>
-
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="language.js"></script>
 <script src="assign-modal.js"></script>
 <script src="admin.js?v=2.0"></script>

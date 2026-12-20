@@ -2716,20 +2716,7 @@ function escapeHTML(value) {
         initReportMap();
     }
 
-    // 8. Auto-select Campus Zone from QR Code URL (?zone=...)
-    const urlParams = new URLSearchParams(window.location.search);
-    const qrZone = urlParams.get('zone');
-    const zoneSelect = document.getElementById('campusZone');
-    if (qrZone && zoneSelect) {
-        const matchedOpt = Array.from(zoneSelect.options).find(
-            (o) => o.value.toLowerCase() === qrZone.toLowerCase()
-        );
-        if (matchedOpt) {
-            zoneSelect.value = matchedOpt.value;
-        }
-    }
-
-    // 9. Live Rainfall & Overflow Risk Banner
+    // 8. Live Rainfall & Overflow Risk Banner
     const weatherBanner = document.getElementById('weatherRiskBanner');
     if (weatherBanner) {
         fetch('/api/weather-risk')
