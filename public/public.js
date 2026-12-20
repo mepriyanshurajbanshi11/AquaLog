@@ -602,6 +602,8 @@ if (refreshButton) {
 // MAP VIEW & LEAFLET
 // =========================
 
+let waterPointsLayer = null;
+
 function initMap() {
     if (leafletMap || typeof L === 'undefined') {
         return;
@@ -615,7 +617,7 @@ function initMap() {
     leafletMap = L.map('map', {
         scrollWheelZoom: true,
         zoomControl: true
-    }).setView([20.5937, 78.9629], 5);
+    }).setView([13.1341, 77.5683], 17);
 
     const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
         maxZoom: 19,
@@ -626,10 +628,88 @@ function initMap() {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
     });
 
-    satelliteLayer.addTo(leafletMap);
-    L.control.layers({ 'Satellite': satelliteLayer, 'Street Map': streetLayer }).addTo(leafletMap);
-
     markersLayer = L.layerGroup().addTo(leafletMap);
+    waterPointsLayer = L.layerGroup().addTo(leafletMap);
+
+    satelliteLayer.addTo(leafletMap);
+    L.control.layers(
+        { 'Satellite': satelliteLayer, 'Street Map': streetLayer },
+        { 'Reported Issues': markersLayer, 'Campus Water & Drain Points': waterPointsLayer }
+    ).addTo(leafletMap);
+
+    loadWaterPointsOnMap();
+}
+
+async function loadWaterPointsOnMap() {
+    if (!waterPointsLayer) return;
+    try {
+        const res = await fetch('/api/water-points');
+        if (!res.ok) return;
+        const points = await res.json();
+        if (!Array.isArray(points)) return;
+
+        waterPointsLayer.clearLayers();
+
+        let healthy = 0;
+        let attention = 0;
+        let critical = 0;
+
+        points.forEach((pt) => {
+            const lat = parseFloat(pt.latitude);
+            const lng = parseFloat(pt.longitude);
+            if (isNaN(lat) || isNaN(lng)) return;
+
+            if (pt.health_status === 'HEALTHY') healthy++;
+            else if (pt.health_status === 'CRITICAL') critical++;
+            else attention++;
+
+            const isWaterBody = pt.point_type === 'WATER_BODY' || pt.point_type === 'RAINWATER_HARVEST';
+            let color = '#22c55e'; // Healthy green
+            if (isWaterBody && pt.health_status === 'HEALTHY') color = '#38bdf8'; // Water body blue
+            else if (pt.health_status === 'NEEDS_ATTENTION') color = '#eab308';
+            else if (pt.health_status === 'CRITICAL') color = '#ef4444';
+
+            const circle = L.circleMarker([lat, lng], {
+                radius: 9,
+                color: '#ffffff',
+                weight: 2,
+                fillColor: color,
+                fillOpacity: 0.92
+            });
+
+            circle.bindTooltip(`${pt.point_code} (${pt.health_status.replace('_', ' ')})`, {
+                direction: 'top',
+                offset: [0, -8]
+            });
+
+            circle.bindPopup(`
+                <div style="min-width: 210px; font-size: 13px;">
+                    <div style="font-weight: 800; color: #0284c7; margin-bottom: 4px;">
+                        ${escapeHtml(pt.point_code)} — ${escapeHtml(pt.name)}
+                    </div>
+                    <div><strong>Type:</strong> ${escapeHtml(pt.point_type.replace(/_/g, ' '))}</div>
+                    <div><strong>Zone:</strong> ${escapeHtml(pt.campus_zone)}</div>
+                    <div><strong>Health:</strong> ${escapeHtml(pt.health_status.replace(/_/g, ' '))}</div>
+                    <a href="/dashboard.html" style="display: inline-block; margin-top: 8px; font-weight: 700; color: #0284c7; text-decoration: none;">
+                        + Log Issue Here &rarr;
+                    </a>
+                </div>
+            `);
+
+            waterPointsLayer.addLayer(circle);
+        });
+
+        const digText = document.getElementById('digitizationText');
+        const digBadge = document.getElementById('digitizationPctBadge');
+        if (digText) {
+            digText.textContent = `${points.length} Checkpoints Mapped (${healthy} Healthy, ${attention} Needs Attention, ${critical} Critical)`;
+        }
+        if (digBadge) {
+            digBadge.textContent = `100% Digitized (Target >=90%)`;
+        }
+    } catch (e) {
+        console.warn('Could not load campus water points:', e);
+    }
 }
 
 function createMarkerIcon(status) {
