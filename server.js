@@ -3073,6 +3073,72 @@ app.get('/api/metrics', (req, res) => {
     );
 });
 
+app.get('/api/weather-risk', async (req, res) => {
+    try {
+        let temperatureC = null;
+        let currentRainMm = 0;
+        let maxRainProb24h = 0;
+
+        try {
+            const wxRes = await fetch(
+                'https://api.open-meteo.com/v1/forecast?latitude=13.1337&longitude=77.5682&current=temperature_2m,precipitation,rain&hourly=precipitation_probability,rain&forecast_days=1&timezone=Asia%2FKolkata',
+                { signal: AbortSignal.timeout(6000) }
+            );
+            if (wxRes.ok) {
+                const wx = await wxRes.json();
+                temperatureC = wx.current?.temperature_2m ?? null;
+                currentRainMm = Number(wx.current?.rain ?? wx.current?.precipitation ?? 0);
+                const probs = Array.isArray(wx.hourly?.precipitation_probability)
+                    ? wx.hourly.precipitation_probability
+                    : [];
+                maxRainProb24h = probs.length ? Math.max(...probs.map((p) => Number(p) || 0)) : 0;
+            }
+        } catch (wxErr) {
+            console.warn('[WeatherRisk] Open-Meteo fetch skipped:', wxErr.message);
+        }
+
+        db.query(
+            `SELECT campus_zone, COUNT(*) AS openCount
+             FROM issues
+             WHERE status != 'RESOLVED'
+               AND category IN ('BLOCKED_DRAIN', 'WATERLOGGING', 'DAMAGED_GRATE', 'GARBAGE_IN_DRAIN')
+             GROUP BY campus_zone
+             ORDER BY openCount DESC`,
+            [],
+            (err, rows) => {
+                if (err) {
+                    return res.status(500).json({ error: 'Failed to evaluate drainage risk' });
+                }
+
+                const atRiskZones = (rows || []).map((r) => ({
+                    zone: r.campus_zone || 'Campus',
+                    openCount: Number(r.openCount || 0)
+                }));
+
+                const totalOpenDrains = atRiskZones.reduce((acc, z) => acc + z.openCount, 0);
+                let riskLevel = 'LOW';
+                if ((currentRainMm > 0 || maxRainProb24h >= 50) && totalOpenDrains > 0) {
+                    riskLevel = 'HIGH';
+                } else if (totalOpenDrains > 0 || maxRainProb24h >= 40) {
+                    riskLevel = 'MODERATE';
+                }
+
+                res.json({
+                    location: 'BMSIT&M Campus, Yelahanka, Bengaluru',
+                    temperatureC,
+                    currentRainMm,
+                    maxRainProb24h,
+                    totalOpenDrains,
+                    atRiskZones,
+                    riskLevel
+                });
+            }
+        );
+    } catch (e) {
+        res.status(500).json({ error: 'Weather risk service error' });
+    }
+});
+
 
 // =========================
 // ADMIN STATUS

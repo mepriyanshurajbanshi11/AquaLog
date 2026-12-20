@@ -2715,4 +2715,49 @@ function escapeHTML(value) {
     if (document.getElementById('reportMap')) {
         initReportMap();
     }
+
+    // 8. Auto-select Campus Zone from QR Code URL (?zone=...)
+    const urlParams = new URLSearchParams(window.location.search);
+    const qrZone = urlParams.get('zone');
+    const zoneSelect = document.getElementById('campusZone');
+    if (qrZone && zoneSelect) {
+        const matchedOpt = Array.from(zoneSelect.options).find(
+            (o) => o.value.toLowerCase() === qrZone.toLowerCase()
+        );
+        if (matchedOpt) {
+            zoneSelect.value = matchedOpt.value;
+        }
+    }
+
+    // 9. Live Rainfall & Overflow Risk Banner
+    const weatherBanner = document.getElementById('weatherRiskBanner');
+    if (weatherBanner) {
+        fetch('/api/weather-risk')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((wx) => {
+                if (!wx) return;
+                const level = wx.riskLevel || 'LOW';
+                weatherBanner.style.display = 'flex';
+                weatherBanner.className = `weather-risk-banner ${level.toLowerCase()}`;
+
+                const tempTxt = wx.temperatureC !== null ? `${wx.temperatureC}°C` : '--°C';
+                const rainTxt = `Rain Chance (24h): ${wx.maxRainProb24h ?? 0}%`;
+                const zonesTxt = wx.atRiskZones && wx.atRiskZones.length
+                    ? `At-Risk Zones: ${wx.atRiskZones.map((z) => `${z.zone} (${z.openCount})`).join(', ')}`
+                    : 'All campus drains clear';
+
+                const badge = level === 'HIGH'
+                    ? '🚨 HIGH OVERFLOW RISK'
+                    : (level === 'MODERATE' ? '⚠️ MODERATE DRAINAGE ALERT' : '✅ LOW OVERFLOW RISK');
+
+                weatherBanner.innerHTML = `
+                    <div class="wx-left">
+                        <strong>${badge}</strong>
+                        <span> • ${wx.location} (${tempTxt}, ${rainTxt})</span>
+                    </div>
+                    <div class="wx-right">${zonesTxt}</div>
+                `;
+            })
+            .catch(() => {});
+    }
 })();

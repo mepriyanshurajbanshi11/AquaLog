@@ -280,6 +280,8 @@ async function loadAdminDashboard() {
 
         allAdminIssues = Array.isArray(issues) ? issues : [];
         updateCategoryProgressBars(allAdminIssues);
+        renderAnalyticsCharts(allAdminIssues);
+        loadAdminWeatherBanner();
         renderIssues(allAdminIssues);
 
 
@@ -830,5 +832,166 @@ if (exportBtn) {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+    });
+}
+
+// =========================
+// ANALYTICS CHARTS, WEATHER BANNER, QR CODES & PRINT REPORT
+// =========================
+
+let zoneHotspotChartInstance = null;
+let severityChartInstance = null;
+
+function renderAnalyticsCharts(issues) {
+    if (typeof Chart === 'undefined' || !Array.isArray(issues)) return;
+
+    const zoneCanvas = document.getElementById('zoneHotspotChart');
+    const sevCanvas = document.getElementById('severityChart');
+
+    if (zoneCanvas) {
+        const zoneCounts = {};
+        issues.forEach((i) => {
+            const z = i.campus_zone || 'Campus';
+            zoneCounts[z] = (zoneCounts[z] || 0) + 1;
+        });
+        const labels = Object.keys(zoneCounts);
+        const values = Object.values(zoneCounts);
+
+        if (zoneHotspotChartInstance) zoneHotspotChartInstance.destroy();
+        zoneHotspotChartInstance = new Chart(zoneCanvas, {
+            type: 'bar',
+            data: {
+                labels: labels.length ? labels : ['No Logs Yet'],
+                datasets: [{
+                    label: 'Logged Issues',
+                    data: values.length ? values : [0],
+                    backgroundColor: '#0284c7',
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+            }
+        });
+    }
+
+    if (sevCanvas) {
+        const sevCounts = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
+        issues.forEach((i) => {
+            const s = String(i.severity || 'MEDIUM').toUpperCase();
+            if (sevCounts[s] !== undefined) sevCounts[s] += 1;
+        });
+
+        if (severityChartInstance) severityChartInstance.destroy();
+        severityChartInstance = new Chart(sevCanvas, {
+            type: 'doughnut',
+            data: {
+                labels: ['Critical', 'High', 'Medium', 'Low'],
+                datasets: [{
+                    data: [sevCounts.CRITICAL, sevCounts.HIGH, sevCounts.MEDIUM, sevCounts.LOW],
+                    backgroundColor: ['#dc2626', '#f97316', '#eab308', '#16a34a']
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { position: 'bottom' } }
+            }
+        });
+    }
+}
+
+function loadAdminWeatherBanner() {
+    const banner = document.getElementById('weatherRiskBanner');
+    if (!banner) return;
+    fetch('/api/weather-risk')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((wx) => {
+            if (!wx) return;
+            const level = wx.riskLevel || 'LOW';
+            banner.style.display = 'flex';
+            banner.className = `weather-risk-banner ${level.toLowerCase()}`;
+            const tempTxt = wx.temperatureC !== null ? `${wx.temperatureC}°C` : '--°C';
+            const rainTxt = `Rain Chance (24h): ${wx.maxRainProb24h ?? 0}%`;
+            const zonesTxt = wx.atRiskZones && wx.atRiskZones.length
+                ? `At-Risk Zones: ${wx.atRiskZones.map((z) => `${z.zone} (${z.openCount})`).join(', ')}`
+                : 'All campus drains clear';
+            const badge = level === 'HIGH'
+                ? '🚨 HIGH OVERFLOW RISK'
+                : (level === 'MODERATE' ? '⚠️ MODERATE DRAINAGE ALERT' : '✅ LOW OVERFLOW RISK');
+            banner.innerHTML = `
+                <div class="wx-left"><strong>${badge}</strong><span> • ${wx.location} (${tempTxt}, ${rainTxt})</span></div>
+                <div class="wx-right">${zonesTxt}</div>
+            `;
+        })
+        .catch(() => {});
+}
+
+const CAMPUS_QR_ZONES = [
+    'Main Gate & Road',
+    'Academic Block',
+    'Lab Block',
+    'BSN Block',
+    'EAB (Extended Academic Block)',
+    'Silver Jubilee Block',
+    'Architecture Block',
+    'Hostel Zone',
+    'Canteen & Mess',
+    'Basketball Court',
+    'Sports Ground',
+    'Car Parking',
+    'Bike Parking'
+];
+
+const openQrModalBtn = document.getElementById('openQrModalBtn');
+const qrModalBackdrop = document.getElementById('qrModalBackdrop');
+const closeQrModalBtn = document.getElementById('closeQrModalBtn');
+const printQrBtn = document.getElementById('printQrBtn');
+const printReportBtn = document.getElementById('printReportBtn');
+
+if (printReportBtn) {
+    printReportBtn.addEventListener('click', () => window.print());
+}
+
+if (printQrBtn) {
+    printQrBtn.addEventListener('click', () => window.print());
+}
+
+if (openQrModalBtn && qrModalBackdrop) {
+    openQrModalBtn.addEventListener('click', () => {
+        qrModalBackdrop.style.display = 'flex';
+        const container = document.getElementById('qrGridContainer');
+        if (!container) return;
+        container.innerHTML = '';
+
+        CAMPUS_QR_ZONES.forEach((zone, idx) => {
+            const card = document.createElement('div');
+            card.className = 'qr-zone-card';
+            const qrUrl = `${window.location.origin}/dashboard.html?zone=${encodeURIComponent(zone)}`;
+            card.innerHTML = `
+                <div class="qr-box" id="qrBox_${idx}"></div>
+                <div class="qr-title">${escapeHtml(zone)}</div>
+                <div class="qr-sub">Scan to log drain/water issue</div>
+            `;
+            container.appendChild(card);
+
+            if (typeof QRCode !== 'undefined') {
+                new QRCode(document.getElementById(`qrBox_${idx}`), {
+                    text: qrUrl,
+                    width: 112,
+                    height: 112
+                });
+            }
+        });
+    });
+}
+
+if (closeQrModalBtn && qrModalBackdrop) {
+    closeQrModalBtn.addEventListener('click', () => {
+        qrModalBackdrop.style.display = 'none';
+    });
+    qrModalBackdrop.addEventListener('click', (e) => {
+        if (e.target === qrModalBackdrop) qrModalBackdrop.style.display = 'none';
     });
 }
