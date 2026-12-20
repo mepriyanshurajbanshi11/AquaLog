@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const nodemailer = require('nodemailer');
 const multer = require('multer');
 const crypto = require('crypto');
@@ -3071,6 +3072,18 @@ app.get('/api/metrics', (req, res) => {
             });
         }
     );
+});
+
+app.get('/api/network-info', (req, res) => {
+    const ifaces = Object.values(os.networkInterfaces()).flat().filter(
+        (i) => i && i.family === 'IPv4' && !i.internal
+    );
+    const preferred = ifaces.find((i) => i.address.startsWith('192.168.') || i.address.startsWith('10.')) || ifaces[0];
+    const lanIp = preferred ? preferred.address : 'localhost';
+    res.json({
+        lanIp,
+        lanOrigin: `http://${lanIp}:${PORT}`
+    });
 });
 
 app.get('/api/weather-risk', async (req, res) => {

@@ -958,32 +958,59 @@ if (printQrBtn) {
     printQrBtn.addEventListener('click', () => window.print());
 }
 
+function renderQrCodesGrid(baseOrigin) {
+    const container = document.getElementById('qrGridContainer');
+    if (!container) return;
+    const cleanBase = String(baseOrigin || window.location.origin).replace(/\/+$/, '');
+    container.innerHTML = '';
+
+    CAMPUS_QR_ZONES.forEach((zone, idx) => {
+        const card = document.createElement('div');
+        card.className = 'qr-zone-card';
+        const qrUrl = `${cleanBase}/dashboard.html?zone=${encodeURIComponent(zone)}`;
+        card.innerHTML = `
+            <div class="qr-box" id="qrBox_${idx}"></div>
+            <div class="qr-title">${escapeHtml(zone)}</div>
+            <div class="qr-sub">Scan to log drain/water issue</div>
+        `;
+        container.appendChild(card);
+
+        if (typeof QRCode !== 'undefined') {
+            new QRCode(document.getElementById(`qrBox_${idx}`), {
+                text: qrUrl,
+                width: 112,
+                height: 112
+            });
+        }
+    });
+}
+
 if (openQrModalBtn && qrModalBackdrop) {
-    openQrModalBtn.addEventListener('click', () => {
+    openQrModalBtn.addEventListener('click', async () => {
         qrModalBackdrop.style.display = 'flex';
-        const container = document.getElementById('qrGridContainer');
-        if (!container) return;
-        container.innerHTML = '';
+        const baseInput = document.getElementById('qrBaseUrlInput');
+        let baseOrigin = window.location.origin;
 
-        CAMPUS_QR_ZONES.forEach((zone, idx) => {
-            const card = document.createElement('div');
-            card.className = 'qr-zone-card';
-            const qrUrl = `${window.location.origin}/dashboard.html?zone=${encodeURIComponent(zone)}`;
-            card.innerHTML = `
-                <div class="qr-box" id="qrBox_${idx}"></div>
-                <div class="qr-title">${escapeHtml(zone)}</div>
-                <div class="qr-sub">Scan to log drain/water issue</div>
-            `;
-            container.appendChild(card);
+        if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+            try {
+                const netRes = await fetch('/api/network-info');
+                if (netRes.ok) {
+                    const net = await netRes.json();
+                    if (net.lanOrigin) baseOrigin = net.lanOrigin;
+                }
+            } catch (e) {}
+        }
 
-            if (typeof QRCode !== 'undefined') {
-                new QRCode(document.getElementById(`qrBox_${idx}`), {
-                    text: qrUrl,
-                    width: 112,
-                    height: 112
-                });
-            }
-        });
+        if (baseInput) baseInput.value = baseOrigin;
+        renderQrCodesGrid(baseOrigin);
+    });
+}
+
+const refreshQrUrlBtn = document.getElementById('refreshQrUrlBtn');
+if (refreshQrUrlBtn) {
+    refreshQrUrlBtn.addEventListener('click', () => {
+        const baseInput = document.getElementById('qrBaseUrlInput');
+        renderQrCodesGrid(baseInput ? baseInput.value.trim() : window.location.origin);
     });
 }
 
